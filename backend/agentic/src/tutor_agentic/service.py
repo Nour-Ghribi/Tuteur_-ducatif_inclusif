@@ -12,6 +12,7 @@ from typing import Any
 from .assets import Asset
 from .auth import Principal
 from .config import Settings, get_settings
+from .conversations import ConversationLog, ExchangeKind, InMemoryConversationLog
 from .errors import NotFound, TutorError, WorkflowTimeout
 from .graph import GraphDependencies, build_tutor_graph, ui_planner
 from .history import Attempt, InMemoryStudentHistory, StudentHistoryStore
@@ -59,8 +60,12 @@ class TutorService:
         engagement: EngagementService | None = None,
         tts=None,              # TTSAdapter | None
         parent_reports: "ParentReportService | None" = None,
+        conversations: ConversationLog | None = None,
+        database: Any = None,  # db.Database when accounts are enabled
     ) -> None:
         self._settings = settings
+        self._database = database
+        self._conversations: ConversationLog = conversations or InMemoryConversationLog()
         self._adapters = adapters
         self._telemetry = telemetry
         self._store = store or InMemoryIssuedActivityStore(ttl_s=settings.issued_item_ttl_s)
@@ -89,11 +94,33 @@ class TutorService:
     ) -> TutorService:
         settings = settings or get_settings()
         telemetry = telemetry or Telemetry()
-        # Use SQLite profile store if a DB path is configured, else in-memory
+        durable: dict[str, Any] = {}
+        database = None
+        if url := settings.effective_database_url:
+            from .db import Database
+            from .db.stores import (
+                SqlConversationLog,
+                SqlIssuedActivityStore,
+                SqlProfileStore,
+                SqlStudentHistory,
+            )
+
+            database = Database(url)
+            database.migrate()
+            durable = {
+                "store": SqlIssuedActivityStore(database, ttl_s=settings.issued_item_ttl_s),
+                "history": SqlStudentHistory(database),
+                "conversations": SqlConversationLog(database),
+            }
+        # Profiles: the application database first, else the legacy SQLite file, else in-memory
         profile_db = getattr(settings, "profile_db_path", None)
-        profiles: ProfileStore = (
-            SQLiteProfileStore(profile_db) if profile_db else InMemoryProfileStore()
-        )
+        profiles: ProfileStore
+        if database is not None:
+            profiles = SqlProfileStore(database)
+        elif profile_db:
+            profiles = SQLiteProfileStore(profile_db)
+        else:
+            profiles = InMemoryProfileStore()
         ledger_db = getattr(settings, "ledger_db_path", None)
         tts = make_tts_from_settings(settings)
         # Build ParentReportService — wire LLM if tuteur backend is active
@@ -117,11 +144,18 @@ class TutorService:
             engagement=EngagementService(ledger_db),
             tts=tts,
             parent_reports=parent_reports,
+            database=database,
+            **durable,
         )
 
     @property
     def graph(self):
         return self._graph
+
+    @property
+    def database(self):
+        """The application database (``db.Database``), or ``None`` when running without one."""
+        return self._database
 
     @property
     def profiles(self) -> ProfileStore:
@@ -173,6 +207,7 @@ class TutorService:
         self, principal: Principal, request: ExperienceRequest
     ) -> TutorResponse:
         principal.require_role("student", "teacher")
+        self._conversations_check(principal, request.conversation_id)
         student_ref = principal.subject_ref if principal.role == "student" else None
         profile = self._load_profile(student_ref)
 
@@ -195,12 +230,21 @@ class TutorService:
             **self._profile_state_extras(profile),
         )
         self._persist(state, principal, request.course_id)
-        return self._response(state)
+        return self._remember(
+            principal,
+            request.conversation_id,
+            "experience",
+            course_id=request.course_id,
+            user_text=request.message,
+            request=request.model_dump(mode="json", exclude={"conversation_id"}),
+            response=self._response(state),
+        )
 
     async def submit_answer(
         self, principal: Principal, submission: AnswerSubmission
     ) -> TutorResponse:
         principal.require_role("student")
+        self._conversations_check(principal, submission.conversation_id)
         issued = self._store.get_question(submission.question_id, principal.subject_ref)
         if issued is None:
             raise NotFound("Unknown or expired question.")
@@ -238,7 +282,15 @@ class TutorService:
             # Run engagement + badge evaluation after each graded answer
             self._engagement.run_after_session(principal.subject_ref)
         self._persist(state, principal, issued.course_id)
-        return self._response(state)
+        return self._remember(
+            principal,
+            submission.conversation_id,
+            "answer",
+            course_id=issued.course_id,
+            user_text=submission.answer.text,
+            request=submission.model_dump(mode="json", exclude={"conversation_id"}),
+            response=self._response(state),
+        )
 
     async def recommend_next(
         self, principal: Principal, request: RecommendationRequest
@@ -365,6 +417,35 @@ class TutorService:
         await self._adapters.aclose()
 
     # --- internals -----------------------------------------------------------------------------
+
+    def _conversations_check(self, principal: Principal, conversation_id: str | None) -> None:
+        """Rejects someone else's conversation id before any work is done."""
+        if conversation_id is not None:
+            self._conversations.check(principal.subject_ref, conversation_id)
+
+    def _remember(
+        self,
+        principal: Principal,
+        conversation_id: str | None,
+        kind: ExchangeKind,
+        *,
+        course_id: str,
+        user_text: str | None,
+        request: dict[str, Any],
+        response: TutorResponse,
+    ) -> TutorResponse:
+        """Appends the exchange to the caller's conversation memory; returns the response with
+        the conversation id the browser must send to continue the same conversation."""
+        conversation_id = self._conversations.append(
+            principal.subject_ref,
+            conversation_id,
+            kind=kind,
+            course_id=course_id,
+            user_text=user_text,
+            request=request,
+            response=response.model_dump(mode="json", exclude={"conversation_id"}),
+        )
+        return response.model_copy(update={"conversation_id": conversation_id})
 
     def _snapshot(self, student_ref: str | None, topic: str | None, competence: str | None):
         if student_ref is None:

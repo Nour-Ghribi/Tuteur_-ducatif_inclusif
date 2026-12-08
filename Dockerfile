@@ -8,8 +8,8 @@ WORKDIR /app
 
 RUN addgroup --system app \
     && adduser --system --ingroup app app \
-    && mkdir -p /mlflow/data /mlflow/artifacts \
-    && chown -R app:app /mlflow
+    && mkdir -p /mlflow/data /mlflow/artifacts /app/data/db \
+    && chown -R app:app /mlflow /app/data/db
 
 # --- MLOps app dependencies ---
 COPY requirements.txt ./
@@ -28,7 +28,10 @@ RUN --mount=type=cache,target=/root/.cache/pip \
         "httpx>=0.27,<1" \
         "pyyaml>=6" \
         "numpy>=1.26" \
-        "pillow>=10"
+        "pillow>=10" \
+        "sqlalchemy>=2.0,<3" \
+        "alembic>=1.13,<2" \
+        "psycopg[binary]>=3.1"
 
 # --- GenAI+RAG+RL tuteur library ---
 COPY pyproject.toml /app/pyproject.toml

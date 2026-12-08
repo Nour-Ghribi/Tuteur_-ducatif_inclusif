@@ -10,11 +10,16 @@ dependencies = [
     "fastapi>=0.115",
     "httpx>=0.27,<1",
     "pyyaml>=6",
+    # accounts, sessions, conversation memory (SQLite locally, PostgreSQL in production)
+    "sqlalchemy>=2.0,<3",
+    "alembic>=1.13,<2",
 ]
 
 [project.optional-dependencies]
 # colour adaptation (daltonize) and image handling
 inclusion = ["numpy>=1.26", "pillow>=10"]
+# PostgreSQL driver: TUTOR_DATABASE_URL=postgresql+psycopg://user:password@host/tutor
+postgres = ["psycopg[binary]>=3.1"]
 # the GenAI + RAG module, installed from the repository root: pip install -e ../..
 dev = [
     "numpy>=1.26",
@@ -53,3 +58,4 @@ ignore = [
 
 [tool.setuptools.package-data]
 "tutor_agentic.genai_ext" = ["prompts/*.yaml"]
+"tutor_agentic.db" = ["migrations/*.py", "migrations/*.mako", "migrations/versions/*.py"]

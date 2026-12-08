@@ -1,43 +1,25 @@
 """DEVELOPMENT HARNESS — not the team's application.
 
-A minimal FastAPI app that mounts the tutor router so the frontend and the workflows can be run
-locally (``python -m tutor_agentic.dev_server``). The team's real FastAPI application (MLOps
-scaffold) should mount ``create_tutor_router`` itself and own /health, /ready and /metrics; this
-file then becomes unnecessary. It refuses to run outside development/test.
+A minimal FastAPI app that mounts the tutor API so the frontend and the workflows can be run
+locally (``python -m tutor_agentic.dev_server``). The team's real FastAPI application (``app/main.py``)
+mounts the same API with ``mount_tutor_api``. It refuses to run outside development/test.
 
-With no ``TUTOR_DEV_AUTH_TOKENS`` configured it generates two throw-away tokens at startup and
-prints them (a student and a teacher); they are never written to disk.
+Accounts are real: sign up in the interface (http://localhost:5173). Data goes to the local
+SQLite file ``data/tutor.sqlite3`` unless ``TUTOR_DATABASE_URL`` says otherwise.
 """
 
 from __future__ import annotations
 
-import logging
-import secrets
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import create_tutor_router, install_error_handlers
-from .auth import build_authenticator
-from .config import DevIdentity, Settings, get_settings
+from .api import mount_tutor_api
+from .config import Settings, get_settings
 from .service import TutorService
 
-log = logging.getLogger("tutor_agentic.dev_server")
 DEV_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
-
-
-def _with_dev_tokens(settings: Settings) -> tuple[Settings, dict[str, str]]:
-    if settings.dev_auth_tokens:
-        return settings, {}
-    shown = {"student": secrets.token_urlsafe(24), "teacher": secrets.token_urlsafe(24)}
-    tokens = {
-        shown["student"]: DevIdentity(subject_ref="student-dev-1", role="student"),
-        shown["teacher"]: DevIdentity(
-            subject_ref="teacher-dev-1", role="teacher", class_ids=["class-demo-a"]
-        ),
-    }
-    return settings.model_copy(update={"dev_auth_tokens": tokens}), shown
 
 
 def create_dev_app(settings: Settings | None = None, tutor=None) -> FastAPI:
@@ -46,13 +28,10 @@ def create_dev_app(settings: Settings | None = None, tutor=None) -> FastAPI:
         raise RuntimeError(
             "the development harness only runs with TUTOR_ENVIRONMENT=development|test"
         )
-    settings, shown = _with_dev_tokens(settings)
     service = TutorService.from_settings(settings, tutor=tutor)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        for role, token in shown.items():
-            print(f"[dev] {role} token: {token}")
         yield
         await service.aclose()
 
@@ -60,13 +39,11 @@ def create_dev_app(settings: Settings | None = None, tutor=None) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=DEV_ORIGINS,
-        allow_methods=["GET", "POST"],
-        allow_headers=["*"],
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_headers=["Content-Type", "Accept", "Authorization", "X-Requested-With"],
     )
-    app.include_router(
-        create_tutor_router(service, build_authenticator(settings)), prefix="/api/v1"
-    )
-    install_error_handlers(app)
+    mount_tutor_api(app, service, settings)
 
     @app.get("/ready")
     async def ready() -> dict:

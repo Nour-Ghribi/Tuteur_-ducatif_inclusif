@@ -20,6 +20,8 @@ class TutorResponse(StrictModel):
     intent: str | None = None
     status: ResponseStatus
     ui: UISpec
+    # Conversation this exchange was saved to; sent back with the next message to continue it.
+    conversation_id: str | None = None
 
 
 class OutcomeAck(StrictModel):

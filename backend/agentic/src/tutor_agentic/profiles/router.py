@@ -12,15 +12,15 @@ DELETE /api/v1/profile                       delete own profile (student)
 GET    /api/v1/students/{ref}/profile        read a student's profile (teacher)
 """
 
-from __future__ import annotations
+# No ``from __future__ import annotations``: FastAPI resolves these annotations at runtime.
 
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from ..auth import Authenticator, Principal
 from ..errors import NotFound
+from ..http_auth import principal_dependency
 from .defaults import needs_to_preferences
 from .models import (
     ProfileCreateRequest,
@@ -36,16 +36,7 @@ def create_profile_router(
     authenticator: Authenticator,
 ) -> APIRouter:
     router = APIRouter(tags=["profile"])
-    bearer = HTTPBearer(auto_error=False)
-
-    def current_principal(
-        credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-    ) -> Principal:
-        return authenticator.authenticate(
-            credentials.credentials if credentials else None
-        )
-
-    CurrentPrincipal = Annotated[Principal, Depends(current_principal)]
+    CurrentPrincipal = Annotated[Principal, Depends(principal_dependency(authenticator))]
 
     # ------------------------------------------------------------------
     # Student: manage own profile
@@ -150,6 +141,8 @@ def create_profile_router(
     ) -> ProfileResponse:
         """Allows a teacher to read the profile of one of their students."""
         principal.require_role("teacher")
+        # Declared needs are sensitive: only for students of the teacher's own classes.
+        principal.require_student_access(student_ref)
         profile = store.get(student_ref)
         if profile is None:
             raise NotFound(f"No profile found for student {student_ref!r}.")

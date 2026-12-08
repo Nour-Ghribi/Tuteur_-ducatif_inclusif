@@ -1,6 +1,5 @@
 """Progress and asset endpoints, and the development harness."""
 
-import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -70,11 +69,14 @@ class TestDevHarness:
         with pytest.raises(RuntimeError):
             create_dev_app(Settings(_env_file=None, environment="staging", allow_mocks=True))
 
-    def test_generates_throwaway_tokens_and_serves_the_workflows(self, capsys):
-        app = create_dev_app(Settings(_env_file=None, environment="test"))
-        with TestClient(app) as client:
-            tokens = dict(re.findall(r"\[dev\] (\w+) token: (\S+)", capsys.readouterr().out))
-            assert set(tokens) == {"student", "teacher"}
+    def test_serves_the_workflows_to_signed_up_users(self, tmp_path):
+        settings = Settings(
+            _env_file=None,
+            environment="test",
+            database_url=f"sqlite:///{(tmp_path / 'dev.sqlite3').as_posix()}",
+        )
+        with TestClient(create_dev_app(settings)) as client:
+            client.headers["X-Requested-With"] = "fetch"
             assert client.get("/ready").json()["using_mocks"] is True
             assert (
                 client.post(
@@ -82,10 +84,19 @@ class TestDevHarness:
                 ).status_code
                 == 401
             )
+            signed_up = client.post(
+                "/api/v1/auth/register",
+                json={
+                    "email": "eleve@example.org",
+                    "password": "a long enough password",
+                    "display_name": "Élève",
+                    "role": "student",
+                },
+            )
+            assert signed_up.status_code == 201
             ok = client.post(
                 "/api/v1/tutor/experiences",
                 json={"message": "Quiz me", "course_id": "demo-bio-101", "topic": "photosynthèse"},
-                headers=auth(tokens["student"]),
             )
             assert ok.status_code == 200 and ok.json()["ui"]["meta"]["simulated"] is True
 

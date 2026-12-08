@@ -36,6 +36,7 @@ class ExperienceRequest(StrictModel):
     preferences: AccessibilityPreferences = Field(default_factory=AccessibilityPreferences)
     previous_activity: PreviousActivity | None = None
     adaptive: bool = True
+    conversation_id: Identifier | None = None  # continue this conversation (memory); None = new
 
 
 class StudentAnswer(StrictModel):
@@ -56,6 +57,7 @@ class AnswerSubmission(StrictModel):
     language: LanguageTag | None = None
     preferences: AccessibilityPreferences = Field(default_factory=AccessibilityPreferences)
     request_recommendation: bool = True
+    conversation_id: Identifier | None = None
 
 
 class RecommendationRequest(StrictModel):

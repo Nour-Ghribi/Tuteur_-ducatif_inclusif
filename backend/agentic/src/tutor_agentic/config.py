@@ -9,6 +9,8 @@ from typing import Literal
 from pydantic import AnyHttpUrl, BaseModel, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEV_DATABASE_URL = "sqlite:///data/tutor.sqlite3"
+
 Environment = Literal["development", "test", "staging", "production"]
 
 
@@ -77,11 +79,30 @@ class Settings(BaseSettings):
     video_enabled: bool = False
     video_max_slides: int = Field(12, ge=2, le=20)
 
+    # Accounts, sessions and conversation memory. SQLite locally, PostgreSQL in production
+    # (e.g. postgresql+psycopg://user:password@host/tutor). Unset in development: a local SQLite
+    # file; unset in test/staging: in-memory stores, no accounts (every request refused);
+    # required in production.
+    database_url: str | None = None
+    session_ttl_hours: int = Field(168, ge=1, le=24 * 90)  # 7 days
+    invitation_ttl_days: int = Field(7, ge=1, le=60)
+
     dev_auth_tokens: dict[str, DevIdentity] = Field(default_factory=dict)
 
     @property
     def is_development(self) -> bool:
         return self.environment in ("development", "test")
+
+    @property
+    def effective_database_url(self) -> str | None:
+        if self.database_url:
+            return self.database_url
+        return DEV_DATABASE_URL if self.environment == "development" else None
+
+    @property
+    def secure_cookies(self) -> bool:
+        """Session cookies are HTTPS-only outside development/test."""
+        return not self.is_development
 
     @model_validator(mode="after")
     def _guard_unsafe_settings(self) -> Settings:
@@ -89,6 +110,8 @@ class Settings(BaseSettings):
             raise ValueError("TUTOR_ALLOW_MOCKS must be false in production")
         if self.dev_auth_tokens and not self.is_development:
             raise ValueError("TUTOR_DEV_AUTH_TOKENS is only allowed in development/test")
+        if self.environment == "production" and not self.database_url:
+            raise ValueError("TUTOR_DATABASE_URL is required in production")
         if any(len(token) < 24 for token in self.dev_auth_tokens):
             raise ValueError("development tokens must be at least 24 characters")
         return self

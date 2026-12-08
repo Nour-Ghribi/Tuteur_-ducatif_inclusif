@@ -27,8 +27,7 @@ from app.telemetry import configure_opentelemetry
 # ---------------------------------------------------------------------------
 # Agentic layer wiring
 # ---------------------------------------------------------------------------
-from tutor_agentic.api import create_tutor_router, install_error_handlers
-from tutor_agentic.auth import build_authenticator
+from tutor_agentic.api import mount_tutor_api
 from tutor_agentic.config import get_settings
 from tutor_agentic.schemas.responses import ResponseStatus
 from tutor_agentic.service import TutorService
@@ -76,9 +75,9 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=_CORS_ORIGINS,
-        allow_methods=["GET", "POST"],
-        allow_headers=["Authorization", "Content-Type", "Accept"],
-        allow_credentials=False,
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", "Accept", "X-Requested-With"],
+        allow_credentials=True,  # the session is an httpOnly cookie; origins are an explicit list
     )
 
     # --- infrastructure endpoints --------------------------------------------
@@ -102,15 +101,11 @@ def create_app() -> FastAPI:
         """Exposes the latest batch-validated artefacts without triggering Airflow."""
         return get_validated_artifacts()
 
-    # --- agentic tutor router -------------------------------------------------
-    # All education and recommendation logic lives here; this file owns nothing
+    # --- agentic tutor API ----------------------------------------------------
+    # Tutor workflows, accounts (sign-up, login, classes, invitations) and the
+    # conversation history all live in tutor_agentic; this file owns nothing
     # about how sessions, graphs or prompts work.
-    authenticator = build_authenticator(settings)
-    app.include_router(
-        create_tutor_router(service, authenticator),
-        prefix="/api/v1",
-    )
-    install_error_handlers(app)
+    mount_tutor_api(app, service, settings)
 
     return app
 

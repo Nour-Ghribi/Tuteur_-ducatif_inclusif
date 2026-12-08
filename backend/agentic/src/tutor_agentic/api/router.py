@@ -13,12 +13,12 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, Path, Request, Response
-from fastapi.background import BackgroundTask
 from fastapi.responses import FileResponse, JSONResponse
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from starlette.background import BackgroundTask
 
 from ..auth import Authenticator, Principal
 from ..errors import TutorError
+from ..http_auth import principal_dependency
 from ..profiles import create_profile_router
 from ..schemas.common import Identifier
 from ..schemas.requests import (
@@ -56,14 +56,7 @@ class _DeleteFileAfterResponse(BackgroundTask):
 
 def create_tutor_router(service: TutorService, authenticator: Authenticator) -> APIRouter:
     router = APIRouter()
-    bearer = HTTPBearer(auto_error=False)
-
-    def current_principal(
-        credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-    ) -> Principal:
-        return authenticator.authenticate(credentials.credentials if credentials else None)
-
-    CurrentPrincipal = Annotated[Principal, Depends(current_principal)]
+    CurrentPrincipal = Annotated[Principal, Depends(principal_dependency(authenticator))]
 
     # --- Profile routes (student onboarding + teacher read) ------------------
     router.include_router(
@@ -150,8 +143,9 @@ def create_tutor_router(service: TutorService, authenticator: Authenticator) -> 
         Exports the report identified by `report_id` (returned by POST /parent/reports)
         as a PDF file. The report must have been generated in the current server session.
         """
-        from fastapi.responses import FileResponse
         import os
+
+        from fastapi.responses import FileResponse
         pdf_path = service.export_parent_report_pdf(principal, report_id)
         # Stream the file and clean up after
         return FileResponse(

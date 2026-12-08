@@ -64,22 +64,28 @@ class InMemoryStudentHistory:
     def snapshot(
         self, student_ref: str, *, topic: str | None, competence: str | None
     ) -> HistorySnapshot:
-        attempts = self._attempts(student_ref)
-        scoped = [a for a in attempts if topic is None or a.topic == topic] or attempts
-        times = [a.time_spent_s for a in scoped if a.time_spent_s is not None]
-        labels = [
-            f"{a.competence or a.topic}: {', '.join(a.observed_errors) or 'erreur'}"[:300]
-            for a in attempts
-            if not a.correct and (competence is None or a.competence == competence)
-        ]
-        return HistorySnapshot(
-            recent_scores=[a.score for a in scoped][-10:],
-            avg_time_s=sum(times) / len(times) if times else None,
-            error_labels=labels[-5:],
-            attempts_total=len(attempts),
-        )
+        return summarize(self._attempts(student_ref), topic=topic, competence=competence)
 
     def wrong_on_competence(self, student_ref: str, competence: str | None) -> int:
         return sum(
             1 for a in self._attempts(student_ref) if not a.correct and a.competence == competence
         )
+
+
+def summarize(
+    attempts: list[Attempt], *, topic: str | None, competence: str | None
+) -> HistorySnapshot:
+    """The snapshot of the most recent attempts (oldest first); shared by every store."""
+    scoped = [a for a in attempts if topic is None or a.topic == topic] or attempts
+    times = [a.time_spent_s for a in scoped if a.time_spent_s is not None]
+    labels = [
+        f"{a.competence or a.topic}: {', '.join(a.observed_errors) or 'erreur'}"[:300]
+        for a in attempts
+        if not a.correct and (competence is None or a.competence == competence)
+    ]
+    return HistorySnapshot(
+        recent_scores=[a.score for a in scoped][-10:],
+        avg_time_s=sum(times) / len(times) if times else None,
+        error_labels=labels[-5:],
+        attempts_total=len(attempts),
+    )

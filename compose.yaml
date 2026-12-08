@@ -55,6 +55,9 @@ services:
       TUTOR_RL_SERVICE_URL: "http://rl:8001"
       TUTOR_INCLUSION_SERVICE_URL: "${TUTOR_INCLUSION_SERVICE_URL:-}"
       TUTOR_SERVICE_API_KEY: "${TUTOR_SERVICE_API_KEY:-}"
+      # Accounts, sessions, profiles, learning history, conversation memory.
+      # PostgreSQL: postgresql+psycopg://user:password@host:5432/tutor
+      TUTOR_DATABASE_URL: "${TUTOR_DATABASE_URL:-sqlite:////app/data/db/tutor.sqlite3}"
       TUTOR_PROFILE_DB_PATH: "/app/data/profiles.db"
       TUTOR_LEDGER_DB_PATH: "/app/data/ledger.db"
       # TTS (optional)
@@ -104,6 +107,7 @@ services:
       - tutor_chroma:/app/data/chroma
       - tutor_images:/app/data/images
       - tutor_images_adapted:/app/data/images_adapted
+      - tutor_db:/app/data/db
     healthcheck:
       test:
         - CMD
@@ -384,6 +388,7 @@ volumes:
   airflow_postgres_data:
   airflow_logs:
   tutor_chroma:
+  tutor_db:
   tutor_images:
   tutor_images_adapted:
   tutor_rl_checkpoints:
