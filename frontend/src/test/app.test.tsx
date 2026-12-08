@@ -40,7 +40,7 @@ function server(routes: Record<string, Handler | unknown>) {
     const key = `${init.method ?? "GET"} ${url.replace("/api/v1", "")}`;
     const route = routes[key];
     if (route === undefined) return apiError(500, `unexpected ${key}`);
-    const body = init.body ? JSON.parse(init.body as string) : undefined;
+    const body = typeof init.body === "string" ? JSON.parse(init.body) : init.body;
     return typeof route === "function" ? (route as Handler)(body) : json(route);
   };
 }
@@ -65,7 +65,7 @@ describe("application shell", () => {
   });
 
   const signedInStudent = (extra: Record<string, unknown> = {}) =>
-    fetchMock.mockImplementation(server({ "GET /auth/me": STUDENT, "GET /profile": PROFILE, "GET /me/invitations": [], ...extra }));
+    fetchMock.mockImplementation(server({ "GET /auth/me": STUDENT, "GET /profile": PROFILE, "GET /me/invitations": [], "GET /courses": [], ...extra }));
 
   it("shows the sign-in page to visitors, with one h1, a skip link and no axe violations", async () => {
     fetchMock.mockImplementation(server({ "GET /auth/me": () => apiError(401) }));
@@ -439,6 +439,116 @@ describe("application shell", () => {
     render(<App />);
     await user.click(await screen.findByRole("button", { name: "Mes classes" }));
     expect(await screen.findByText("Ton adresse : lea@example.org")).toBeInTheDocument();
+  });
+
+  it("lets a teacher create a course in a class and upload its documents", async () => {
+    const user = userEvent.setup();
+    let courses: unknown[] = [];
+    const course = {
+      id: "course-1",
+      class_id: "class-1",
+      class_name: "5e A",
+      title: "La cellule",
+      description: null,
+      document_count: 0,
+      created_at: "2026-12-01T10:00:00Z",
+    };
+    const doc = {
+      id: "doc-1",
+      filename: "cellule.pdf",
+      content_type: "application/pdf",
+      size_bytes: 2048,
+      status: "ready",
+      error_code: null,
+      page_count: 3,
+      chunk_count: 7,
+      created_at: "2026-12-01T10:00:00Z",
+    };
+    let documents: unknown[] = [];
+    fetchMock.mockImplementation(
+      server({
+        "GET /auth/me": TEACHER,
+        "GET /classes": [CLASS],
+        "GET /courses": () => json(courses),
+        "POST /classes/class-1/courses": (body: unknown) => {
+          expect(body).toMatchObject({ title: "La cellule" });
+          courses = [course];
+          return json(course, 201);
+        },
+        "GET /courses/course-1": () => json({ ...course, documents }),
+        "POST /courses/course-1/documents": (body: unknown) => {
+          expect(body).toBeInstanceOf(FormData);
+          expect(((body as FormData).get("file") as File).name).toBe("cellule.pdf");
+          documents = [doc];
+          return json(doc, 201);
+        },
+      }),
+    );
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Cours" }));
+    await user.type(await screen.findByLabelText("Titre du cours"), "La cellule");
+    await user.click(screen.getByRole("button", { name: "Créer le cours" }));
+    expect(await screen.findByText("Le cours « La cellule » a été créé. Ajoute-lui des documents.")).toBeInTheDocument();
+
+    const file = new File(["%PDF-1.4"], "cellule.pdf", { type: "application/pdf" });
+    await user.upload(await screen.findByLabelText(/Ajouter des documents/), file);
+    expect(await screen.findByText("« cellule.pdf » est prêt : 7 passage(s) indexé(s).")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /cellule\.pdf/ })).toHaveAttribute("href", "/api/v1/documents/doc-1/file");
+  });
+
+  it("lets a student study a course of their class and attach their own file to the conversation", async () => {
+    const user = userEvent.setup();
+    const course = {
+      id: "course-1",
+      class_id: "class-1",
+      class_name: "5e A",
+      title: "La cellule",
+      description: null,
+      document_count: 1,
+      created_at: "2026-12-01T10:00:00Z",
+    };
+    const doc = (id: string, filename: string) => ({
+      id,
+      filename,
+      content_type: "text/plain",
+      size_bytes: 120,
+      status: "ready",
+      error_code: null,
+      page_count: null,
+      chunk_count: 1,
+      created_at: "2026-12-01T10:00:00Z",
+    });
+    signedInStudent({
+      "GET /classes": [{ ...CLASS, student_count: 1 }],
+      "GET /courses": [course],
+      "GET /courses/course-1": { ...course, documents: [doc("doc-1", "cellule.pdf")] },
+      "POST /attachments": (body: unknown) => {
+        const form = body as FormData;
+        expect(form.get("course_id")).toBe("course-1");
+        expect(form.get("conversation_id")).toBeNull();
+        return json({ conversation_id: "conv-9", document: doc("doc-2", "mes-notes.txt") }, 201);
+      },
+      "POST /tutor/experiences": fixtures.flashcards,
+    });
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Mes classes" }));
+    expect(await screen.findByRole("link", { name: /cellule\.pdf/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Étudier ce cours\s*:\s*La cellule/ }));
+
+    const select = await screen.findByRole("combobox", { name: /Cours/ });
+    await waitFor(() => expect(select).toHaveValue("course-1"));
+    await user.upload(screen.getByLabelText("Joindre un fichier"), new File(["notes"], "mes-notes.txt", { type: "text/plain" }));
+    expect(
+      await screen.findByText("« mes-notes.txt » est ajouté : le tuteur s'en sert pour cette conversation."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retirer mes-notes.txt" })).toBeInTheDocument();
+    expect(select).toBeDisabled(); // the conversation stays on its course
+
+    await user.type(screen.getByLabelText("Que veux-tu faire ?"), "Fais-moi des flashcards");
+    await user.click(screen.getByRole("button", { name: "Envoyer" }));
+    await waitFor(() => expect(callsTo(fetchMock, "POST", "/tutor/experiences")).toHaveLength(1));
+    const body = JSON.parse(callsTo(fetchMock, "POST", "/tutor/experiences")[0][1].body);
+    expect(body).toMatchObject({ course_id: "course-1", conversation_id: "conv-9" });
   });
 
   it("requests the class report for one of the teacher's classes and a period only", async () => {

@@ -13,6 +13,9 @@ dependencies = [
     # accounts, sessions, conversation memory (SQLite locally, PostgreSQL in production)
     "sqlalchemy>=2.0,<3",
     "alembic>=1.13,<2",
+    # course documents: uploads and text extraction (pure Python)
+    "python-multipart>=0.0.9",
+    "pypdf>=4,<8",
 ]
 
 [project.optional-dependencies]

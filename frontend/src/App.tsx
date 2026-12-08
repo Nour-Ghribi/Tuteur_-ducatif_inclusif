@@ -1,6 +1,7 @@
 import {
   Accessibility,
   BarChart3,
+  BookOpen,
   History,
   LogOut,
   MessageSquareText,
@@ -22,6 +23,7 @@ import { SUPPORTED_LANGUAGES, type SupportedLanguage, setAppLanguage, t } from "
 import type { MessageKey } from "./i18n";
 import { AuthPage } from "./pages/AuthPage";
 import { ClassesPage } from "./pages/ClassesPage";
+import { CoursesPage } from "./pages/CoursesPage";
 import { HistoryPage } from "./pages/HistoryPage";
 import { MyClassesPage } from "./pages/MyClassesPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
@@ -85,7 +87,7 @@ function TopBar({
 // Views by role
 // ---------------------------------------------------------------------------
 type StudentView = "learn" | "history" | "my_classes" | "progress";
-type TeacherView = "classes" | "class_report" | "student_report";
+type TeacherView = "classes" | "courses" | "class_report" | "student_report";
 type View = StudentView | TeacherView;
 
 const VIEWS: Record<User["role"], { key: View; label: MessageKey; icon: LucideIcon }[]> = {
@@ -97,6 +99,7 @@ const VIEWS: Record<User["role"], { key: View; label: MessageKey; icon: LucideIc
   ],
   teacher: [
     { key: "classes", label: "nav.classes", icon: Users },
+    { key: "courses", label: "nav.courses", icon: BookOpen },
     { key: "class_report", label: "nav.class_report", icon: BarChart3 },
     { key: "student_report", label: "nav.student_report", icon: UserRound },
   ],
@@ -254,6 +257,7 @@ function Workspace({
 }) {
   const { preferences } = usePreferences();
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [studyCourseId, setStudyCourseId] = useState<string | null>(null);
   const [onboarding, setOnboarding] = useState<"checking" | "needed" | "done">(
     user.role === "student" ? "checking" : "done",
   );
@@ -311,6 +315,7 @@ function Workspace({
       {view === "learn" && (
         <StudentPage
           userName={user.display_name}
+          initialCourseId={studyCourseId}
           conversationId={conversationId}
           onConversationChange={setConversationId}
         />
@@ -332,10 +337,16 @@ function Workspace({
           email={user.email}
           invitations={invitations}
           onInvitationsChanged={refreshInvitations}
+          onStudy={(courseId) => {
+            setStudyCourseId(courseId);
+            setConversationId(null);
+            navigate("learn");
+          }}
         />
       )}
       {view === "progress" && <ProgressPage />}
       {view === "classes" && <ClassesPage />}
+      {view === "courses" && <CoursesPage />}
       {view === "class_report" && <TeacherPage />}
       {view === "student_report" && <ParentPage />}
     </ActionsContext.Provider>

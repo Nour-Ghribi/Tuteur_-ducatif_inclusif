@@ -50,6 +50,7 @@ class AdapterSet:
             if f.name == "assets":
                 continue
             adapter = getattr(self, f.name)
+            adapter = getattr(adapter, "wrapped", adapter)  # e.g. the course corpus in front of RAG
             if adapter is None:
                 mode = "disabled"
             elif type(adapter).__module__ == mocks.__name__:

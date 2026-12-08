@@ -28,7 +28,8 @@ async function call(path: string, init: RequestInit = {}): Promise<Response> {
       credentials: "same-origin",
       headers: {
         Accept: "application/json",
-        ...(init.body ? { "Content-Type": "application/json" } : {}),
+        // a FormData body (file upload) sets its own multipart Content-Type
+        ...(typeof init.body === "string" ? { "Content-Type": "application/json" } : {}),
         "X-Requested-With": "fetch",
       },
     });
@@ -61,6 +62,8 @@ const post = async (path: string, body?: unknown): Promise<unknown> => {
   return response.status === 204 ? undefined : response.json();
 };
 const get = async (path: string): Promise<unknown> => (await call(path)).json();
+const send = async (path: string, form: FormData): Promise<unknown> =>
+  (await call(path, { method: "POST", body: form })).json();
 const patch = async (path: string, body: unknown): Promise<unknown> => {
   const response = await call(path, { method: "PATCH", body: JSON.stringify(body) });
   return response.status === 204 ? undefined : response.json();
@@ -104,6 +107,42 @@ export interface Invitation {
   created_at: string;
   expires_at: string;
 }
+
+export type DocumentStatus = "ready" | "empty" | "failed";
+
+export interface CourseDocument {
+  id: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  status: DocumentStatus;
+  error_code: string | null;
+  page_count: number;
+  chunk_count: number;
+  created_at: string;
+}
+
+export interface Course {
+  id: string;
+  class_id: string;
+  class_name: string;
+  title: string;
+  description: string | null;
+  document_count: number;
+  created_at: string;
+}
+
+export interface CourseDetail extends Course {
+  documents: CourseDocument[];
+}
+
+export interface Attachment {
+  conversation_id: string;
+  document: CourseDocument;
+}
+
+/** File types the platform can read (checked again by the server). */
+export const ACCEPTED_FILES = ".pdf,.docx,.txt,.md";
 
 /** An invitation addressed to the signed-in student (shown in their space, no link needed). */
 export interface PendingInvitation {
@@ -297,6 +336,36 @@ export const api = {
   },
 
   /** Images need the session, so they are fetched and exposed as object URLs. */
+  // --- courses: the corpus the tutor answers from ---------------------------------------------
+  listCourses: async (): Promise<Course[]> => (await get("/courses")) as Course[],
+  createCourse: async (classId: string, title: string, description?: string): Promise<Course> =>
+    (await post(`/classes/${seg(classId)}/courses`, { title, description: description || undefined })) as Course,
+  getCourse: async (courseId: string): Promise<CourseDetail> =>
+    (await get(`/courses/${seg(courseId)}`)) as CourseDetail,
+  updateCourse: async (courseId: string, changes: { title?: string; description?: string }): Promise<Course> =>
+    (await patch(`/courses/${seg(courseId)}`, changes)) as Course,
+  deleteCourse: (courseId: string): Promise<void> => del(`/courses/${seg(courseId)}`),
+  uploadDocument: async (courseId: string, file: File): Promise<CourseDocument> => {
+    const form = new FormData();
+    form.append("file", file);
+    return (await send(`/courses/${seg(courseId)}/documents`, form)) as CourseDocument;
+  },
+  deleteDocument: (courseId: string, documentId: string): Promise<void> =>
+    del(`/courses/${seg(courseId)}/documents/${seg(documentId)}`),
+  /** Same-origin link: the session cookie authorises the download. */
+  documentUrl: (documentId: string): string => `${BASE}/documents/${seg(documentId)}/file`,
+  attach: async (file: File, courseId: string, conversationId: string | null): Promise<Attachment> => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("course_id", courseId);
+    if (conversationId) form.append("conversation_id", conversationId);
+    return (await send("/attachments", form)) as Attachment;
+  },
+  listAttachments: async (conversationId: string): Promise<CourseDocument[]> =>
+    (await get(`/conversations/${seg(conversationId)}/attachments`)) as CourseDocument[],
+  deleteAttachment: (conversationId: string, documentId: string): Promise<void> =>
+    del(`/conversations/${seg(conversationId)}/attachments/${seg(documentId)}`),
+
   assetUrl: async (assetId: string): Promise<string> =>
     URL.createObjectURL(await (await call(`/assets/${encodeURIComponent(assetId)}`)).blob()),
 };

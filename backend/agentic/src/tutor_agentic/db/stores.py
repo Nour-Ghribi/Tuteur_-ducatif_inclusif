@@ -195,6 +195,9 @@ class SqlConversationLog:
                 if conversation is None or conversation.user_id != owner_ref:
                     raise NotFound("Unknown conversation.")
                 conversation.updated_at = now
+                if user_text and not conversation.messages:
+                    # started by attaching a file: the first question is a better title
+                    conversation.title = make_title(user_text, course_id)
             session.add(
                 Message(
                     conversation_id=conversation.id,

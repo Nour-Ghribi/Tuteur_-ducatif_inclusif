@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     genai_backend: Literal["mock", "tuteur", "http"] = "mock"
     images_dir: Path = Path("data/images")
     adapted_images_dir: Path = Path("data/images_adapted")
+    # Course documents uploaded by teachers and files students attach to a conversation
+    course_files_dir: Path = Path("data/course_files")
+    course_max_file_mb: int = Field(25, ge=1, le=200)
+    attachment_max_file_mb: int = Field(10, ge=1, le=100)
     vision_model: str = ""
     vision_base_url: str = ""
     vision_api_key: SecretStr | None = None

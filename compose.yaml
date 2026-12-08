@@ -58,6 +58,8 @@ services:
       # Accounts, sessions, profiles, learning history, conversation memory.
       # PostgreSQL: postgresql+psycopg://user:password@host:5432/tutor
       TUTOR_DATABASE_URL: "${TUTOR_DATABASE_URL:-sqlite:////app/data/db/tutor.sqlite3}"
+      # Files teachers upload to courses and files students attach (kept on the tutor_db volume)
+      TUTOR_COURSE_FILES_DIR: "/app/data/db/course_files"
       TUTOR_PROFILE_DB_PATH: "/app/data/profiles.db"
       TUTOR_LEDGER_DB_PATH: "/app/data/ledger.db"
       # TTS (optional)

@@ -143,6 +143,68 @@ class Invitation(Base):
     school_class: Mapped[SchoolClass] = relationship()
 
 
+# --- courses: the corpus the tutor answers from (RAG) ---------------------------------------------
+
+
+class Course(Base):
+    """A course of a class. Its documents are what the tutor retrieves from for that class."""
+
+    __tablename__ = "courses"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    class_id: Mapped[str] = mapped_column(
+        ForeignKey("classes.id", ondelete="CASCADE"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
+
+    school_class: Mapped[SchoolClass] = relationship()
+
+
+class CourseDocument(Base):
+    """An uploaded file, either a course document (teacher) or a conversation attachment
+    (student, private to that conversation): exactly one of ``course_id`` / ``conversation_id``.
+
+    The original bytes live in the file store under ``id``; the extracted text is in
+    ``course_chunks``.
+    """
+
+    __tablename__ = "course_documents"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    course_id: Mapped[str | None] = mapped_column(
+        ForeignKey("courses.id", ondelete="CASCADE"), index=True
+    )
+    conversation_id: Mapped[str | None] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    filename: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(100))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16))  # "ready" | "empty" | "failed"
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    page_count: Mapped[int] = mapped_column(Integer, default=0)
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
+
+
+class CourseChunk(Base):
+    """A passage of a document, the unit the tutor retrieves."""
+
+    __tablename__ = "course_chunks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    document_id: Mapped[str] = mapped_column(
+        ForeignKey("course_documents.id", ondelete="CASCADE"), index=True
+    )
+    ordinal: Mapped[int] = mapped_column(Integer)
+    page: Mapped[int | None] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+
+
 # --- conversation memory -------------------------------------------------------------------------
 
 

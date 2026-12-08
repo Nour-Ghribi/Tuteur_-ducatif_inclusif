@@ -31,6 +31,8 @@ RUN --mount=type=cache,target=/root/.cache/pip \
         "pillow>=10" \
         "sqlalchemy>=2.0,<3" \
         "alembic>=1.13,<2" \
+        "python-multipart>=0.0.9" \
+        "pypdf>=4,<8" \
         "psycopg[binary]>=3.1"
 
 # --- GenAI+RAG+RL tuteur library ---

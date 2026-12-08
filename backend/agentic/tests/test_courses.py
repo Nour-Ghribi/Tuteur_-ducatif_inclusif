@@ -1,0 +1,387 @@
+"""Courses: teachers upload the corpus of a class, its students study from it, and the tutor
+retrieves from it (plus the files a learner attaches to a conversation), through the HTTP API."""
+
+from __future__ import annotations
+
+import io
+import json
+import zipfile
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tutor_agentic.config import Settings
+from tutor_agentic.courses.extract import ExtractionError, extract_pages
+from tutor_agentic.courses.text import bm25_rank, split_text
+from tutor_agentic.dev_server import create_dev_app
+
+PASSWORD = "correct horse battery staple"
+API = "/api/v1"
+
+PHOTOSYNTHESIS = (
+    "La photosynthèse permet aux plantes de fabriquer leur matière organique.\n\n"
+    "La chlorophylle capte la lumière du soleil dans les chloroplastes des feuilles.\n\n"
+    "Les plantes absorbent le dioxyde de carbone et rejettent du dioxygène."
+)
+
+
+def make_pdf(pages: list[str]) -> bytes:
+    """A small valid PDF whose pages carry ``pages`` as text (Helvetica, one line each)."""
+    objects: list[bytes] = []
+    kids = " ".join(f"{3 + 2 * i} 0 R" for i in range(len(pages)))
+    objects.append(b"<< /Type /Catalog /Pages 2 0 R >>")
+    objects.append(f"<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>".encode())
+    font = 3 + 2 * len(pages)
+    for i, text in enumerate(pages):
+        content = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode("latin-1")
+        objects.append(
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents {4 + 2 * i} 0 R "
+            f"/Resources << /Font << /F1 {font} 0 R >> >> >>".encode()
+        )
+        objects.append(b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream")
+    objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    out = io.BytesIO()
+    out.write(b"%PDF-1.4\n")
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(out.tell())
+        out.write(f"{number} 0 obj\n".encode() + body + b"\nendobj\n")
+    xref = out.tell()
+    out.write(f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode())
+    for offset in offsets:
+        out.write(f"{offset:010d} 00000 n \n".encode())
+    out.write(
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    )
+    return out.getvalue()
+
+
+def make_docx(paragraphs: list[str]) -> bytes:
+    ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    body = "".join(f"<w:p><w:r><w:t>{p}</w:t></w:r></w:p>" for p in paragraphs)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="{ns}"><w:body>{body}</w:body></w:document>'
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as archive:
+        archive.writestr("word/document.xml", xml)
+    return out.getvalue()
+
+
+# --- extraction and search units -----------------------------------------------------------------
+
+
+def test_text_is_extracted_from_pdf_docx_and_plain_text():
+    pdf = extract_pages("cours.pdf", make_pdf(["Premiere page sur les cellules", "Deuxieme page"]))
+    assert [(p.number, p.text) for p in pdf] == [
+        (1, "Premiere page sur les cellules"),
+        (2, "Deuxieme page"),
+    ]
+    docx = extract_pages("cours.docx", make_docx(["Titre", "La mitose divise la cellule."]))
+    assert docx[0].text == "Titre\n\nLa mitose divise la cellule."
+    assert extract_pages("notes.md", "# Résumé\n\nÉté".encode()).pop().text == "# Résumé\n\nÉté"
+    assert extract_pages("ancien.txt", "café".encode("cp1252")).pop().text == "café"
+
+
+@pytest.mark.parametrize(
+    ("filename", "data", "code"),
+    [
+        ("virus.exe", b"MZ...", "unsupported_format"),
+        ("faux.pdf", b"<html>pas un pdf</html>", "not_a_pdf"),
+        ("faux.docx", b"%PDF-1.4", "not_a_docx"),
+        ("binaire.txt", b"\x00\x01\x02", "not_a_text_file"),
+        ("casse.docx", b"PK\x03\x04 truncated", "unreadable_file"),
+    ],
+)
+def test_files_are_checked_against_their_type(filename, data, code):
+    with pytest.raises(ExtractionError) as error:
+        extract_pages(filename, data)
+    assert error.value.code == code
+
+
+def test_passages_and_ranking():
+    long_text = "\n\n".join(f"Paragraphe {i}. " + "mot " * 60 for i in range(10))
+    chunks = split_text(long_text, size=400, overlap=50)
+    assert len(chunks) > 3 and all(len(c) <= 450 for c in chunks)
+    scores = bm25_rank("Qu'est-ce que la CHLOROPHYLLE ?", PHOTOSYNTHESIS.split("\n\n"))
+    assert scores.index(max(scores)) == 1  # accents and case folded, stop words ignored
+
+
+# --- HTTP ------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def make_app(tmp_path: Path) -> Callable[..., TestClient]:
+    settings = Settings(
+        _env_file=None,
+        environment="test",
+        database_url=f"sqlite:///{(tmp_path / 'tutor.sqlite3').as_posix()}",
+        course_files_dir=tmp_path / "files",
+        course_max_file_mb=1,
+        attachment_max_file_mb=1,
+    )
+    app = create_dev_app(settings)
+
+    def factory() -> TestClient:
+        client = TestClient(app)
+        client.headers.update({"X-Requested-With": "fetch"})
+        return client
+
+    factory.files_dir = tmp_path / "files"  # type: ignore[attr-defined]
+    factory.settings = settings  # type: ignore[attr-defined]
+    return factory
+
+
+def register(client: TestClient, email: str, role: str = "student") -> dict:
+    body = {"email": email, "password": PASSWORD, "display_name": email.split("@")[0], "role": role}
+    response = client.post(f"{API}/auth/register", json=body)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def upload(client: TestClient, path: str, filename: str, data: bytes, **form):
+    return client.post(f"{API}{path}", files={"file": (filename, data)}, data=form)
+
+
+@pytest.fixture
+def setup(make_app):
+    """A teacher with a class and a course, a student in that class and one outside it."""
+    teacher = make_app()
+    register(teacher, "prof@example.org", "teacher")
+    school_class = teacher.post(f"{API}/classes", json={"name": "5e A"}).json()
+    course = teacher.post(
+        f"{API}/classes/{school_class['id']}/courses",
+        json={"title": "La photosynthèse", "description": "Chapitre 3"},
+    ).json()
+
+    student = make_app()
+    register(student, "lea@example.org")
+    teacher.post(
+        f"{API}/classes/{school_class['id']}/invitations", json={"email": "lea@example.org"}
+    )
+    invitation = student.get(f"{API}/me/invitations").json()[0]
+    student.post(f"{API}/me/invitations/{invitation['id']}/accept")
+
+    outsider = make_app()
+    register(outsider, "max@example.org")
+    return teacher, student, outsider, school_class, course
+
+
+def test_a_teacher_builds_a_course_from_documents(setup):
+    teacher, _, _, _school_class, course = setup
+    assert course["title"] == "La photosynthèse" and course["class_name"] == "5e A"
+
+    txt = upload(
+        teacher, f"/courses/{course['id']}/documents", "notes.txt", PHOTOSYNTHESIS.encode()
+    )
+    pdf = upload(
+        teacher,
+        f"/courses/{course['id']}/documents",
+        "chap3.pdf",
+        make_pdf(["Les stomates", "Le xyleme"]),
+    )
+    docx = upload(
+        teacher, f"/courses/{course['id']}/documents", "fiche.docx", make_docx(["Le phloeme"])
+    )
+    assert [r.status_code for r in (txt, pdf, docx)] == [201, 201, 201]
+    assert txt.json()["status"] == "ready" and txt.json()["chunk_count"] == 1
+    assert pdf.json()["page_count"] == 2 and pdf.json()["chunk_count"] == 2
+
+    detail = teacher.get(f"{API}/courses/{course['id']}").json()
+    assert [d["filename"] for d in detail["documents"]] == ["notes.txt", "chap3.pdf", "fiche.docx"]
+    assert teacher.get(f"{API}/courses").json()[0]["document_count"] == 3
+
+    renamed = teacher.patch(f"{API}/courses/{course['id']}", json={"title": "Photosynthèse"})
+    assert (
+        renamed.json()["title"] == "Photosynthèse" and renamed.json()["description"] == "Chapitre 3"
+    )
+
+
+def test_uploads_are_validated(setup, make_app):
+    teacher, _, _, _, course = setup
+    path = f"/courses/{course['id']}/documents"
+    unsupported = upload(teacher, path, "photo.exe", b"MZ")
+    assert unsupported.status_code == 422
+    assert unsupported.json()["error"]["code"] == "unsupported_format"
+    assert upload(teacher, path, "faux.pdf", b"hello").json()["error"]["code"] == "not_a_pdf"
+    too_big = upload(teacher, path, "gros.txt", b"a" * (1024 * 1024 + 1))
+    assert too_big.status_code == 413 and too_big.json()["error"]["code"] == "file_too_large"
+    scanned = upload(teacher, path, "scan.pdf", make_pdf([""]))
+    assert scanned.json()["status"] == "empty" and scanned.json()["error_code"] == "no_text"
+    # the stored name cannot escape the file store
+    sneaky = upload(teacher, path, "../../etc/passwd.txt", b"root")
+    assert sneaky.json()["filename"] == "passwd.txt"
+    assert not any(p.name == "passwd.txt" for p in make_app.files_dir.iterdir())
+
+
+def test_students_of_the_class_read_its_courses_and_no_one_else(setup):
+    teacher, student, outsider, _, course = setup
+    document = upload(
+        teacher, f"/courses/{course['id']}/documents", "notes.txt", PHOTOSYNTHESIS.encode()
+    ).json()
+
+    assert [c["title"] for c in student.get(f"{API}/courses").json()] == ["La photosynthèse"]
+    assert student.get(f"{API}/courses/{course['id']}").status_code == 200
+    file = student.get(f"{API}/documents/{document['id']}/file")
+    assert file.status_code == 200 and file.content == PHOTOSYNTHESIS.encode()
+    assert file.headers["x-content-type-options"] == "nosniff"
+    assert "attachment" in file.headers["content-disposition"]
+
+    assert outsider.get(f"{API}/courses").json() == []
+    for path in (f"/courses/{course['id']}", f"/documents/{document['id']}/file"):
+        assert outsider.get(f"{API}{path}").status_code == 404
+    # students cannot change a course
+    assert student.patch(f"{API}/courses/{course['id']}", json={"title": "x"}).status_code == 403
+    assert upload(student, f"/courses/{course['id']}/documents", "x.txt", b"x").status_code == 403
+    # a student account cannot create courses either
+    assert (
+        outsider.post(f"{API}/classes/{setup[3]['id']}/courses", json={"title": "x"}).status_code
+        == 403
+    )
+
+
+def _sources(response) -> set[str]:
+    body = response.json()
+    return {s["doc_id"] for s in body["ui"]["meta"]["sources"]}
+
+
+def test_the_tutor_answers_from_the_course_of_the_class(setup):
+    teacher, student, outsider, _, course = setup
+    notes = upload(
+        teacher, f"/courses/{course['id']}/documents", "notes.txt", PHOTOSYNTHESIS.encode()
+    ).json()
+    other = upload(
+        teacher,
+        f"/courses/{course['id']}/documents",
+        "volcans.txt",
+        b"Les volcans rejettent de la lave et des cendres.",
+    ).json()
+
+    answer = student.post(
+        f"{API}/tutor/experiences",
+        json={"message": "Explique-moi la chlorophylle", "course_id": course["id"]},
+    )
+    assert answer.status_code == 200, answer.text
+    assert notes["id"] in _sources(answer)
+    assert answer.json()["ui"]["meta"]["grounding"] != "not_applicable"
+    assert json.dumps(answer.json()).count(other["id"]) <= json.dumps(answer.json()).count(
+        notes["id"]
+    )
+
+    # a student of another class cannot use the course, even by guessing its id
+    refused = outsider.post(
+        f"{API}/tutor/experiences", json={"message": "Explique", "course_id": course["id"]}
+    )
+    assert refused.status_code == 404
+
+
+def test_files_a_student_attaches_are_used_for_that_conversation_only(setup):
+    _, student, outsider, _, course = setup
+    attached = upload(
+        student,
+        "/attachments",
+        "mes_notes.txt",
+        b"Le cycle de Calvin fixe le carbone.",
+        course_id=course["id"],
+    )
+    assert attached.status_code == 201, attached.text
+    conversation_id = attached.json()["conversation_id"]
+    document_id = attached.json()["document"]["id"]
+
+    answer = student.post(
+        f"{API}/tutor/experiences",
+        json={
+            "message": "Explique le cycle de Calvin",
+            "course_id": course["id"],
+            "conversation_id": conversation_id,
+        },
+    )
+    assert answer.status_code == 200 and answer.json()["conversation_id"] == conversation_id
+    assert document_id in _sources(answer)
+    # the conversation took the first question as its title
+    titles = [c["title"] for c in student.get(f"{API}/conversations").json()]
+    assert titles == ["Explique le cycle de Calvin"]
+
+    # attachments also work with the demo corpus (a course id the platform does not own)
+    demo = upload(
+        student,
+        "/attachments",
+        "demo.txt",
+        b"La mitochondrie produit de l'energie.",
+        course_id="demo-bio-101",
+    ).json()
+    demo_answer = student.post(
+        f"{API}/tutor/experiences",
+        json={
+            "message": "Explique la mitochondrie",
+            "course_id": "demo-bio-101",
+            "conversation_id": demo["conversation_id"],
+        },
+    )
+    assert demo["document"]["id"] in _sources(demo_answer)
+
+    # private: nobody else lists, downloads or deletes them, or uses the conversation
+    assert outsider.get(f"{API}/conversations/{conversation_id}/attachments").status_code == 404
+    assert outsider.get(f"{API}/documents/{document_id}/file").status_code == 404
+    assert (
+        outsider.delete(
+            f"{API}/conversations/{conversation_id}/attachments/{document_id}"
+        ).status_code
+        == 404
+    )
+    assert (
+        upload(
+            outsider,
+            "/attachments",
+            "x.txt",
+            b"x",
+            course_id=course["id"],
+            conversation_id=conversation_id,
+        ).status_code
+        == 404
+    )
+    assert [
+        d["id"] for d in student.get(f"{API}/conversations/{conversation_id}/attachments").json()
+    ] == [document_id]
+    assert (
+        student.delete(
+            f"{API}/conversations/{conversation_id}/attachments/{document_id}"
+        ).status_code
+        == 204
+    )
+
+
+def test_deleting_removes_the_stored_files(setup, make_app):
+    teacher, student, _, school_class, course = setup
+    document = upload(
+        teacher, f"/courses/{course['id']}/documents", "notes.txt", PHOTOSYNTHESIS.encode()
+    ).json()
+    files = make_app.files_dir
+    assert (files / document["id"]).is_file()
+    assert (
+        teacher.delete(f"{API}/courses/{course['id']}/documents/{document['id']}").status_code
+        == 204
+    )
+    assert not (files / document["id"]).exists()
+
+    again = upload(
+        teacher, f"/courses/{course['id']}/documents", "notes.txt", PHOTOSYNTHESIS.encode()
+    ).json()
+    assert teacher.delete(f"{API}/courses/{course['id']}").status_code == 204
+    assert not (files / again["id"]).exists()
+    assert student.get(f"{API}/courses").json() == []
+
+    # deleting a class drops its courses; files left behind are purged at the next start
+    second = teacher.post(
+        f"{API}/classes/{school_class['id']}/courses", json={"title": "Autre"}
+    ).json()
+    kept = upload(teacher, f"/courses/{second['id']}/documents", "a.txt", b"texte").json()
+    assert teacher.delete(f"{API}/classes/{school_class['id']}").status_code == 204
+    assert (files / kept["id"]).is_file()
+    from tutor_agentic.courses import CourseService
+    from tutor_agentic.db import Database
+
+    settings = make_app.settings
+    service = CourseService(Database(settings.database_url), settings)
+    assert service.purge_orphan_files() == 1
+    assert not (files / kept["id"]).exists()

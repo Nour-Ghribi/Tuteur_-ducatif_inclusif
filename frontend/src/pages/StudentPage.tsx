@@ -9,15 +9,18 @@ import {
   Layers,
   ListChecks,
   Network,
+  Paperclip,
   Plus,
   SendHorizontal,
   SlidersHorizontal,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { usePreferences } from "../a11y/PreferencesContext";
 import { ActionsContext, type Actions } from "../api/ActionsContext";
-import { ApiError, api } from "../api/client";
+import { ACCEPTED_FILES, ApiError, api, type Course, type CourseDocument } from "../api/client";
+import { fileError } from "../components/DocumentList";
 import { t } from "../i18n";
 import type { MessageKey } from "../i18n";
 import { UISpecRenderer } from "../renderer/UISpecRenderer";
@@ -51,14 +54,22 @@ interface Exchange {
 
 interface Props {
   userName: string;
+  /** Course to start on (from "Study this course"); otherwise the first course available. */
+  initialCourseId?: string | null;
   /** Conversation to show (opened from the history); ``null`` = a new conversation. */
   conversationId: string | null;
   onConversationChange(id: string | null): void;
 }
 
-export function StudentPage({ userName, conversationId, onConversationChange }: Props) {
+export function StudentPage({ userName, initialCourseId, conversationId, onConversationChange }: Props) {
   const { preferences } = usePreferences();
-  const [course, setCourse] = useState(DEFAULT_COURSE);
+  const [course, setCourse] = useState(initialCourseId ?? DEFAULT_COURSE);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [attachments, setAttachments] = useState<CourseDocument[]>([]);
+  const [attaching, setAttaching] = useState<string | null>(null);
+  const [attachNotice, setAttachNotice] = useState<string | null>(null);
+  const createdByAttach = useRef<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [topic, setTopic] = useState("");
   const [message, setMessage] = useState("");
   const [format, setFormat] = useState("");
@@ -106,6 +117,81 @@ export function StudentPage({ userName, conversationId, onConversationChange }: 
       cancelled = true;
     };
   }, [conversationId]);
+
+  // The courses of the student's classes: the tutor answers from the one chosen here.
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .listCourses()
+      .then((list) => {
+        if (cancelled) return;
+        setCourses(list);
+        // a new conversation starts on the requested course, else on the first course available
+        if (!shownId.current && list.length > 0) {
+          setCourse((current) => {
+            if (initialCourseId && list.some((c) => c.id === initialCourseId)) return initialCourseId;
+            return list.some((c) => c.id === current) ? current : list[0].id;
+          });
+        }
+      })
+      .catch(() => !cancelled && setCourses([])); // the demo course stays available
+    return () => {
+      cancelled = true;
+    };
+  }, [initialCourseId]);
+
+  // Files attached to the conversation on screen.
+  useEffect(() => {
+    // a conversation just created by an attachment already shows its file and the confirmation
+    if (conversationId !== null && conversationId === createdByAttach.current) return;
+    createdByAttach.current = null;
+    setAttachNotice(null);
+    if (conversationId === null) {
+      setAttachments([]);
+      return;
+    }
+    let cancelled = false;
+    api
+      .listAttachments(conversationId)
+      .then((list) => !cancelled && setAttachments(list))
+      .catch(() => !cancelled && setAttachments([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [conversationId]);
+
+  async function attach(files: FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
+    setError(null);
+    setAttachNotice(null);
+    setAttaching(t("learn.attaching", { name: file.name }));
+    try {
+      const added = await api.attach(file, course, conversationId);
+      setAttachments((list) => [...list, added.document]);
+      setAttachNotice(t("learn.attached", { name: added.document.filename }));
+      if (added.conversation_id !== conversationId) {
+        shownId.current = added.conversation_id; // nothing to reload: the thread is on screen
+        createdByAttach.current = added.conversation_id;
+        onConversationChange(added.conversation_id);
+      }
+    } catch (e) {
+      setError(t("courses.upload_failed", { name: file.name, reason: fileError(e) }));
+    } finally {
+      setAttaching(null);
+      if (fileInput.current) fileInput.current.value = "";
+    }
+  }
+
+  async function detach(document: CourseDocument) {
+    if (!conversationId) return;
+    try {
+      await api.deleteAttachment(conversationId, document.id);
+      setAttachments((list) => list.filter((d) => d.id !== document.id));
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }
 
   // Moving focus to the new result lets keyboard and screen-reader users land on it.
   useEffect(() => {
@@ -176,9 +262,36 @@ export function StudentPage({ userName, conversationId, onConversationChange }: 
   }
 
   const empty = exchanges.length === 0 && !loading;
+  // A conversation stays on the course it started with (its passages and files belong to it).
+  const started = exchanges.length > 0 || attachments.length > 0;
+  const courseOptions = courses.some((c) => c.id === course)
+    ? courses
+    : [...courses, { id: course, title: course === DEFAULT_COURSE ? t("learn.course_demo") : course, class_name: "" }];
   return (
     <ActionsContext.Provider value={actions}>
       <div className="chat">
+        <div className="chat-context">
+          <label className="course-select">
+            <BookOpen aria-hidden="true" size={18} />
+            <span>{t("learn.course")}</span>
+            <select value={course} onChange={(e) => setCourse(e.target.value)} disabled={started || busy}>
+              {courseOptions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.class_name ? `${c.class_name} — ${c.title}` : c.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          {courses.length === 0 && <span className="muted small">{t("learn.no_course_hint")}</span>}
+          <span className="spacer" />
+          {started && (
+            <button type="button" className="secondary" onClick={() => onConversationChange(null)}>
+              <Plus aria-hidden="true" size={18} />
+              {t("learn.new")}
+            </button>
+          )}
+        </div>
+
         {empty && (
           <section className="welcome" aria-labelledby="welcome-title">
             <h2 id="welcome-title">{t("learn.greeting", { name: userName })}</h2>
@@ -199,19 +312,9 @@ export function StudentPage({ userName, conversationId, onConversationChange }: 
 
         {exchanges.length > 0 && (
           <section aria-labelledby="thread-title">
-            <div className="chat-context">
-              <h2 id="thread-title" className="sr-only">
-                {t("learn.thread")}
-              </h2>
-              <span className="pill pill-muted">
-                {t("form.course")} : {course}
-              </span>
-              <span className="spacer" />
-              <button type="button" className="secondary" onClick={() => onConversationChange(null)}>
-                <Plus aria-hidden="true" size={18} />
-                {t("learn.new")}
-              </button>
-            </div>
+            <h2 id="thread-title" className="sr-only">
+              {t("learn.thread")}
+            </h2>
             <ol className="exchanges">
               {exchanges.map((exchange, index) => {
                 const last = index === exchanges.length - 1;
@@ -272,7 +375,38 @@ export function StudentPage({ userName, conversationId, onConversationChange }: 
           </p>
         )}
 
+        <p role="status" className={attaching || attachNotice ? "muted small" : "sr-only"}>
+          {attaching ?? attachNotice}
+        </p>
+
         <form onSubmit={onSubmit} className="composer">
+          {attachments.length > 0 && (
+            <section className="attachments" aria-labelledby="attachments-title">
+              <h2 id="attachments-title" className="h-small">
+                <Paperclip aria-hidden="true" size={16} />
+                {t("learn.attached_title")}
+              </h2>
+              <ul className="attachment-list">
+                {attachments.map((d) => (
+                  <li key={d.id} className="attachment">
+                    <a href={api.documentUrl(d.id)} target="_blank" rel="noopener">
+                      {d.filename}
+                    </a>
+                    <button
+                      type="button"
+                      className="ghost icon-button"
+                      aria-label={t("learn.remove_attachment", { name: d.filename })}
+                      title={t("learn.remove_attachment", { name: d.filename })}
+                      onClick={() => void detach(d)}
+                    >
+                      <X aria-hidden="true" size={16} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="muted small">{t("learn.attached_hint")}</p>
+            </section>
+          )}
           <label className="sr-only" htmlFor={`${hintId}-message`}>
             {t("form.message")}
           </label>
@@ -305,6 +439,18 @@ export function StudentPage({ userName, conversationId, onConversationChange }: 
                 </button>
               ))}
             </div>
+            <label className={`button ghost attach-button${attaching ? " disabled" : ""}`} title={t("learn.attach")}>
+              <Paperclip aria-hidden="true" size={18} />
+              <span>{t("learn.attach")}</span>
+              <input
+                ref={fileInput}
+                type="file"
+                className="sr-only"
+                accept={ACCEPTED_FILES}
+                disabled={attaching !== null || busy}
+                onChange={(e) => void attach(e.target.files)}
+              />
+            </label>
             <button
               type="button"
               className="ghost"
@@ -321,16 +467,6 @@ export function StudentPage({ userName, conversationId, onConversationChange }: 
             </button>
           </div>
           <div id={optionsId} className="composer-options" hidden={!showOptions}>
-            <label className="field">
-              <span>{t("form.course")}</span>
-              <input
-                value={course}
-                onChange={(e) => setCourse(e.target.value)}
-                required
-                maxLength={64}
-                readOnly={exchanges.length > 0}
-              />
-            </label>
             <label className="field">
               <span>{t("form.topic")}</span>
               <input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={200} />

@@ -27,5 +27,10 @@ def mount_tutor_api(
     app.include_router(create_tutor_router(service, authenticator), prefix=prefix)
     if accounts is not None:
         app.include_router(create_accounts_router(accounts, authenticator, settings), prefix=prefix)
+    if service.courses is not None:
+        from ..courses.router import create_courses_router
+
+        service.courses.purge_orphan_files()
+        app.include_router(create_courses_router(service.courses, authenticator), prefix=prefix)
     install_error_handlers(app)
     return authenticator

@@ -5,6 +5,7 @@ activities and learner history, and workflow telemetry. HTTP routes stay thin an
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import time
 import uuid
 from typing import Any
@@ -62,9 +63,11 @@ class TutorService:
         parent_reports: "ParentReportService | None" = None,
         conversations: ConversationLog | None = None,
         database: Any = None,  # db.Database when accounts are enabled
+        courses: Any = None,  # courses.CourseService when accounts are enabled
     ) -> None:
         self._settings = settings
         self._database = database
+        self._courses = courses
         self._conversations: ConversationLog = conversations or InMemoryConversationLog()
         self._adapters = adapters
         self._telemetry = telemetry
@@ -96,6 +99,7 @@ class TutorService:
         telemetry = telemetry or Telemetry()
         durable: dict[str, Any] = {}
         database = None
+        courses = None
         if url := settings.effective_database_url:
             from .db import Database
             from .db.stores import (
@@ -107,6 +111,9 @@ class TutorService:
 
             database = Database(url)
             database.migrate()
+            from .courses import CourseService
+
+            courses = CourseService(database, settings)
             durable = {
                 "store": SqlIssuedActivityStore(database, ttl_s=settings.issued_item_ttl_s),
                 "history": SqlStudentHistory(database),
@@ -136,21 +143,33 @@ class TutorService:
             ledger_path=ledger_db,
             llm=llm_for_reports,
         )
+        adapters = build_adapters(settings, telemetry, tutor=tutor)
+        if courses is not None:
+            # The platform's course corpus first; other course ids still go to the RAG service.
+            from .courses import CourseRetrievalAdapter
+
+            adapters.retrieval = CourseRetrievalAdapter(adapters.retrieval, courses)
         return cls(
             settings=settings,
-            adapters=build_adapters(settings, telemetry, tutor=tutor),
+            adapters=adapters,
             telemetry=telemetry,
             profiles=profiles,
             engagement=EngagementService(ledger_db),
             tts=tts,
             parent_reports=parent_reports,
             database=database,
+            courses=courses,
             **durable,
         )
 
     @property
     def graph(self):
         return self._graph
+
+    @property
+    def courses(self):
+        """The course corpus service (``courses.CourseService``), or ``None`` without a database."""
+        return self._courses
 
     @property
     def database(self):
@@ -208,6 +227,7 @@ class TutorService:
     ) -> TutorResponse:
         principal.require_role("student", "teacher")
         self._conversations_check(principal, request.conversation_id)
+        self._course_check(principal, request.course_id)
         student_ref = principal.subject_ref if principal.role == "student" else None
         profile = self._load_profile(student_ref)
 
@@ -221,14 +241,15 @@ class TutorService:
                 update={"language": profile.language_preference}
             )
 
-        state = await self._run(
-            Workflow.EXPERIENCE,
-            principal,
-            experience=request,
-            student_ref=student_ref,
-            history=self._snapshot(student_ref, request.topic, None),
-            **self._profile_state_extras(profile),
-        )
+        with self._retrieval_scope(request.conversation_id):
+            state = await self._run(
+                Workflow.EXPERIENCE,
+                principal,
+                experience=request,
+                student_ref=student_ref,
+                history=self._snapshot(student_ref, request.topic, None),
+                **self._profile_state_extras(profile),
+            )
         self._persist(state, principal, request.course_id)
         return self._remember(
             principal,
@@ -255,16 +276,17 @@ class TutorService:
 
         competence = issued.item.skill
         prior_wrong = self._history.wrong_on_competence(principal.subject_ref, competence)
-        state = await self._run(
-            Workflow.ANSWER,
-            principal,
-            answer_submission=submission,
-            issued_question=issued,
-            student_ref=principal.subject_ref,
-            history=self._snapshot(principal.subject_ref, issued.topic, competence),
-            evidence_count=prior_wrong + 1,
-            **self._profile_state_extras(profile),
-        )
+        with self._retrieval_scope(submission.conversation_id):
+            state = await self._run(
+                Workflow.ANSWER,
+                principal,
+                answer_submission=submission,
+                issued_question=issued,
+                student_ref=principal.subject_ref,
+                history=self._snapshot(principal.subject_ref, issued.topic, competence),
+                evidence_count=prior_wrong + 1,
+                **self._profile_state_extras(profile),
+            )
         evaluation = state.get("evaluation")
         if evaluation is not None:
             self._store.discard_question(submission.question_id, principal.subject_ref)
@@ -296,6 +318,7 @@ class TutorService:
         self, principal: Principal, request: RecommendationRequest
     ) -> TutorResponse:
         principal.require_role("student")
+        self._course_check(principal, request.course_id)
         profile = self._load_profile(principal.subject_ref)
         merged_prefs = self._merge_preferences(profile, request.preferences)
         request = request.model_copy(update={"preferences": merged_prefs})
@@ -417,6 +440,19 @@ class TutorService:
         await self._adapters.aclose()
 
     # --- internals -----------------------------------------------------------------------------
+
+    def _course_check(self, principal: Principal, course_id: str) -> None:
+        """A platform course is only used by its class (students who joined, their teacher)."""
+        if self._courses is not None:
+            self._courses.check_course_access(principal, course_id)
+
+    def _retrieval_scope(self, conversation_id: str | None):
+        """Lets retrieval search the files attached to this conversation (already checked)."""
+        if self._courses is None:
+            return contextlib.nullcontext()
+        from .courses import retrieval_scope
+
+        return retrieval_scope(conversation_id)
 
     def _conversations_check(self, principal: Principal, conversation_id: str | None) -> None:
         """Rejects someone else's conversation id before any work is done."""
