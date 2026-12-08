@@ -34,7 +34,7 @@ export function AudioPlayer({ block }: Props) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [currentWordIdx, setCurrentWordIdx] = useState(-1);
-  const [playing, setPlaying] = useState(false);
+  const [, setPlaying] = useState(false);
   const liveRef = useRef<HTMLSpanElement>(null);
 
   const hasKaraoke = block.word_timestamps.length > 0;

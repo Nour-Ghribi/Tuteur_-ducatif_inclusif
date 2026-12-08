@@ -12,6 +12,181 @@
       "title": "ActivityType",
       "type": "string"
     },
+    "AudioBlock": {
+      "additionalProperties": false,
+      "description": "TTS audio for a response, with optional karaoke word-level timestamps.\n\nasset_id  — opaque id; fetched via GET /assets/{id} with the bearer token.\nduration_ms — estimated total duration (used to size the progress bar).\nword_timestamps — present only when karaoke=True in the student's profile.\nspeed — the speech rate at which the audio was generated (shown in the UI).\nlanguage — IETF tag of the audio language (for the browser's lang attribute).",
+      "properties": {
+        "type": {
+          "const": "audio",
+          "default": "audio",
+          "title": "Type",
+          "type": "string"
+        },
+        "asset_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "duration_ms": {
+          "minimum": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "word_timestamps": {
+          "items": {
+            "$ref": "#/$defs/WordTimestampView"
+          },
+          "maxItems": 2000,
+          "title": "Word Timestamps",
+          "type": "array"
+        },
+        "speed": {
+          "default": 1.0,
+          "maximum": 2.0,
+          "minimum": 0.5,
+          "title": "Speed",
+          "type": "number"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "maxLength": 10,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        }
+      },
+      "required": [
+        "asset_id",
+        "duration_ms"
+      ],
+      "title": "AudioBlock",
+      "type": "object"
+    },
+    "BadgeShelfBlock": {
+      "additionalProperties": false,
+      "description": "Horizontal row of earned badges for the student progress page.",
+      "properties": {
+        "type": {
+          "const": "badge_shelf",
+          "default": "badge_shelf",
+          "title": "Type",
+          "type": "string"
+        },
+        "title_code": {
+          "default": "earned_badges",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Title Code",
+          "type": "string"
+        },
+        "badges": {
+          "items": {
+            "$ref": "#/$defs/BadgeView"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "title": "Badges",
+          "type": "array"
+        }
+      },
+      "required": [
+        "badges"
+      ],
+      "title": "BadgeShelfBlock",
+      "type": "object"
+    },
+    "BadgeToastBlock": {
+      "additionalProperties": false,
+      "description": "Inline notification for newly earned badges (shown after a session).",
+      "properties": {
+        "type": {
+          "const": "badge_toast",
+          "default": "badge_toast",
+          "title": "Type",
+          "type": "string"
+        },
+        "badges": {
+          "items": {
+            "$ref": "#/$defs/BadgeView"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "title": "Badges",
+          "type": "array"
+        }
+      },
+      "required": [
+        "badges"
+      ],
+      "title": "BadgeToastBlock",
+      "type": "object"
+    },
+    "BadgeView": {
+      "additionalProperties": false,
+      "properties": {
+        "badge_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Badge Id",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "icon": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Icon",
+          "type": "string"
+        },
+        "tier": {
+          "default": "bronze",
+          "enum": [
+            "bronze",
+            "silver",
+            "gold",
+            "special"
+          ],
+          "title": "Tier",
+          "type": "string"
+        },
+        "earned_at": {
+          "anyOf": [
+            {
+              "maxLength": 30,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Earned At"
+        }
+      },
+      "required": [
+        "badge_id",
+        "label",
+        "icon"
+      ],
+      "title": "BadgeView",
+      "type": "object"
+    },
     "Bar": {
       "additionalProperties": false,
       "properties": {
@@ -354,6 +529,72 @@
       ],
       "title": "Difficulty",
       "type": "string"
+    },
+    "EngagementAxisView": {
+      "additionalProperties": false,
+      "properties": {
+        "label_code": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Label Code",
+          "type": "string"
+        },
+        "score": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Score",
+          "type": "number"
+        },
+        "tier": {
+          "default": "medium",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Tier",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label_code",
+        "score"
+      ],
+      "title": "EngagementAxisView",
+      "type": "object"
+    },
+    "EngagementBlock": {
+      "additionalProperties": false,
+      "description": "Three-axis engagement display (radar / bar / list depending on frontend).",
+      "properties": {
+        "type": {
+          "const": "engagement",
+          "default": "engagement",
+          "title": "Type",
+          "type": "string"
+        },
+        "axes": {
+          "items": {
+            "$ref": "#/$defs/EngagementAxisView"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Axes",
+          "type": "array"
+        },
+        "sessions_used": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Sessions Used",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "axes"
+      ],
+      "title": "EngagementBlock",
+      "type": "object"
     },
     "FallbackBlock": {
       "additionalProperties": false,
@@ -1215,6 +1456,77 @@
       ],
       "title": "VerificationReport",
       "type": "object"
+    },
+    "VideoBlock": {
+      "additionalProperties": false,
+      "description": "Short summary video generated from educational content.\n\nasset_id  — opaque id; fetched via GET /assets/{id} with the bearer token.\nduration_s — total video duration in seconds.\nslide_count — number of slides in the video.\ntopic — what the video is about (shown as caption).",
+      "properties": {
+        "type": {
+          "const": "video",
+          "default": "video",
+          "title": "Type",
+          "type": "string"
+        },
+        "asset_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "duration_s": {
+          "minimum": 0,
+          "title": "Duration S",
+          "type": "number"
+        },
+        "slide_count": {
+          "minimum": 1,
+          "title": "Slide Count",
+          "type": "integer"
+        },
+        "topic": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Topic",
+          "type": "string"
+        }
+      },
+      "required": [
+        "asset_id",
+        "duration_s",
+        "slide_count",
+        "topic"
+      ],
+      "title": "VideoBlock",
+      "type": "object"
+    },
+    "WordTimestampView": {
+      "additionalProperties": false,
+      "properties": {
+        "word": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Word",
+          "type": "string"
+        },
+        "start_ms": {
+          "minimum": 0,
+          "title": "Start Ms",
+          "type": "integer"
+        },
+        "end_ms": {
+          "minimum": 0,
+          "title": "End Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "word",
+        "start_ms",
+        "end_ms"
+      ],
+      "title": "WordTimestampView",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -1229,12 +1541,16 @@
       "items": {
         "discriminator": {
           "mapping": {
+            "audio": "#/$defs/AudioBlock",
+            "badge_shelf": "#/$defs/BadgeShelfBlock",
+            "badge_toast": "#/$defs/BadgeToastBlock",
             "bar_chart": "#/$defs/BarChartBlock",
             "bullet_list": "#/$defs/BulletListBlock",
             "callout": "#/$defs/CalloutBlock",
             "comparison_table": "#/$defs/ComparisonTableBlock",
             "concept_cards": "#/$defs/ConceptCardsBlock",
             "concept_map": "#/$defs/ConceptMapBlock",
+            "engagement": "#/$defs/EngagementBlock",
             "fallback": "#/$defs/FallbackBlock",
             "flashcard_deck": "#/$defs/FlashcardDeckBlock",
             "heading": "#/$defs/HeadingBlock",
@@ -1245,7 +1561,8 @@
             "quiz_feedback": "#/$defs/QuizFeedbackBlock",
             "recommendation_card": "#/$defs/RecommendationCardBlock",
             "steps": "#/$defs/StepsBlock",
-            "text": "#/$defs/TextBlock"
+            "text": "#/$defs/TextBlock",
+            "video": "#/$defs/VideoBlock"
           },
           "propertyName": "type"
         },
@@ -1297,6 +1614,21 @@
           },
           {
             "$ref": "#/$defs/ImageBlock"
+          },
+          {
+            "$ref": "#/$defs/BadgeShelfBlock"
+          },
+          {
+            "$ref": "#/$defs/BadgeToastBlock"
+          },
+          {
+            "$ref": "#/$defs/EngagementBlock"
+          },
+          {
+            "$ref": "#/$defs/AudioBlock"
+          },
+          {
+            "$ref": "#/$defs/VideoBlock"
           },
           {
             "$ref": "#/$defs/FallbackBlock"

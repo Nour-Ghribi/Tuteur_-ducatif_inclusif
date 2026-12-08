@@ -7,15 +7,14 @@
  *   3. Language preference
  *   4. Preview (shows what will be auto-enabled) + confirm
  *
- * On completion, calls POST /api/v1/profile and stores a flag in
- * sessionStorage so the app doesn't show it again this session.
- * The student can skip — a default profile is not saved, preferences
- * fall back to in-memory defaults.
+ * On completion, calls POST /api/v1/profile: the profile is stored server-side with the account,
+ * so the wizard is shown once per student, on any device. The student can skip — no profile is
+ * saved, preferences fall back to defaults, and the app does not ask again on this device.
  */
 import { useState } from "react";
-import { api, tokenStore } from "../api/client";
+import { api } from "../api/client";
 import { t } from "../i18n";
-import type { ApiError } from "../api/client";
+import { errorMessage } from "./StudentPage";
 
 export interface OnboardingDone {
   skipped: boolean;
@@ -110,18 +109,15 @@ export function OnboardingPage({ onDone }: Props) {
         hearing_need: hearingNeed,
         language_preference: language,
       });
-      sessionStorage.setItem("tutor.onboarding.done", "1");
       onDone({ skipped: false });
     } catch (e) {
-      const err = e as ApiError;
-      setError(err?.message || "Une erreur est survenue.");
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
   }
 
   function skip() {
-    sessionStorage.setItem("tutor.onboarding.done", "1");
     onDone({ skipped: true });
   }
 

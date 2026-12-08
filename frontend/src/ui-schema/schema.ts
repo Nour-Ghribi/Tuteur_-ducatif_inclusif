@@ -237,6 +237,8 @@ export const TutorResponseEnvelope = z.object({
   intent: z.string().nullish(),
   status: z.enum(["ok", "degraded", "failed"]),
   ui: z.unknown(),
+  /** Conversation the exchange was saved to (absent when the server keeps no memory). */
+  conversation_id: z.string().nullish(),
 });
 export type TutorResponseEnvelope = z.infer<typeof TutorResponseEnvelope>;
 export type TutorResponse = Omit<TutorResponseEnvelope, "ui"> & { ui: ParsedUI };

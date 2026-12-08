@@ -691,3 +691,77 @@ button.btn-secondary {
 :root[dir="rtl"] .feedback-ok  { border-right-color: var(--ok); }
 :root[dir="rtl"] .feedback-ko  { border-right-color: var(--ko); }
 :root[dir="rtl"] .skip-link:focus { left: auto; right: 1rem; }
+
+/* --- accounts, classes, conversation memory ---------------------------------------------------- */
+input[type="email"] {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 6px;
+}
+input[readonly] {
+  background: var(--bg);
+}
+/* a link that looks like a secondary button (e.g. "Send by email") */
+a.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+}
+.user-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.25rem 0 0.75rem;
+}
+.auth {
+  max-width: 32rem;
+  margin: 1rem auto;
+}
+.callout.stack {
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.card-list,
+.plain-list,
+.exchanges {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.plain-list > li {
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.5rem;
+}
+.thread-head {
+  justify-content: space-between;
+  align-items: center;
+}
+.bubble {
+  margin: 1rem 0 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--info-bg);
+  white-space: pre-wrap;
+}
+.row-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+.row-form .field {
+  flex: 1 1 16rem;
+  margin-bottom: 0;
+}

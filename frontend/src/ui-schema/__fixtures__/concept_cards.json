@@ -1,5 +1,5 @@
 {
-  "request_id": "603226d78fd8414ab2ec291cdb1573ba",
+  "request_id": "4e1bcf96f3d64aaeb1c2522d55fa5e6e",
   "workflow": "experience",
   "intent": "concept_cards",
   "status": "ok",
@@ -44,7 +44,7 @@
       }
     ],
     "meta": {
-      "language": null,
+      "language": "fr",
       "grounding": "context_provided",
       "sources": [
         {
@@ -76,5 +76,6 @@
       "prompt_version": "mock-0.1",
       "model_id": "mock-template"
     }
-  }
+  },
+  "conversation_id": "3945cec13e1d473489d409ecdfb7f01a"
 }

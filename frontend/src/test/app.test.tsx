@@ -1,13 +1,54 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
-import { tokenStore } from "../api/client";
 import { fixtures } from "./utils";
 
+const STUDENT = {
+  id: "u-student",
+  email: "lea@example.org",
+  display_name: "Léa",
+  role: "student",
+  created_at: "2026-12-01T10:00:00Z",
+};
+const TEACHER = { ...STUDENT, id: "u-teacher", email: "prof@example.org", display_name: "Mme Prof", role: "teacher" };
+const PROFILE = { subject_ref: "u-student", age_group: "middle", school_level: "middle" };
+const CLASS = {
+  id: "class-1",
+  name: "5e A",
+  teacher_name: "Mme Prof",
+  student_count: 0,
+  created_at: "2026-12-01T10:00:00Z",
+};
+
 const json = (body: unknown, status = 200) =>
-  Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }));
+  Promise.resolve(
+    new Response(status === 204 ? null : JSON.stringify(body), {
+      status,
+      headers: { "Content-Type": "application/json" },
+    }),
+  );
+const apiError = (status: number, code = "x") =>
+  json({ error: { code, message: "m", request_id: "r" } }, status);
+
+type Handler = (body: unknown) => Promise<Response>;
+
+/** Routes "METHOD /path" to a handler; anything unexpected fails loudly with a 500. */
+function server(routes: Record<string, Handler | unknown>) {
+  return (url: string, init: RequestInit = {}) => {
+    const key = `${init.method ?? "GET"} ${url.replace("/api/v1", "")}`;
+    const route = routes[key];
+    if (route === undefined) return apiError(500, `unexpected ${key}`);
+    const body = init.body ? JSON.parse(init.body as string) : undefined;
+    return typeof route === "function" ? (route as Handler)(body) : json(route);
+  };
+}
+
+const callsTo = (fetchMock: ReturnType<typeof vi.fn>, method: string, path: string) =>
+  fetchMock.mock.calls.filter(
+    ([url, init]) => url === `/api/v1${path}` && ((init as RequestInit | undefined)?.method ?? "GET") === method,
+  );
 
 describe("application shell", () => {
   const fetchMock = vi.fn();
@@ -15,96 +56,293 @@ describe("application shell", () => {
     vi.stubGlobal("fetch", fetchMock);
     window.sessionStorage.clear();
     window.localStorage.clear();
-    tokenStore.set("dev-token-for-tests");
+    window.history.replaceState(null, "", "/");
   });
   afterEach(() => {
     fetchMock.mockReset();
     vi.unstubAllGlobals();
   });
 
-  it("has one h1, a skip link, labelled landmarks and no axe violations", async () => {
+  const signedInStudent = (extra: Record<string, unknown> = {}) =>
+    fetchMock.mockImplementation(server({ "GET /auth/me": STUDENT, "GET /profile": PROFILE, ...extra }));
+
+  it("shows the sign-in page to visitors, with one h1, a skip link and no axe violations", async () => {
+    fetchMock.mockImplementation(server({ "GET /auth/me": () => apiError(401) }));
     const { container } = render(<App />);
+    expect(await screen.findByRole("heading", { name: "Connexion" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Aller au contenu principal" })).toHaveAttribute("href", "#main");
-    expect(screen.getByRole("navigation", { name: "Navigation principale" })).toBeInTheDocument();
-    const results = await axe.run(container, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    const results = await axe.run(container, {
+      rules: { "color-contrast": { enabled: false }, region: { enabled: false } },
+    });
     expect(results.violations.map((v) => v.id)).toEqual([]);
   });
 
-  it("sends the request with the token and the user's explicit preferences, then shows the result", async () => {
+  it("signs in, keeps no secret in the browser storage, and shows the student navigation", async () => {
     const user = userEvent.setup();
-    fetchMock.mockImplementation(() => json(fixtures.flashcards));
+    fetchMock.mockImplementation(
+      server({ "GET /auth/me": () => apiError(401), "POST /auth/login": STUDENT, "GET /profile": PROFILE }),
+    );
+    render(<App />);
+    await user.type(await screen.findByLabelText("Adresse e-mail"), "lea@example.org");
+    await user.type(screen.getByLabelText("Mot de passe"), "correct horse battery");
+    await user.click(screen.getByRole("button", { name: "Se connecter" }));
+
+    const nav = await screen.findByRole("navigation", { name: "Navigation principale" });
+    expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Apprendre",
+      "Historique",
+      "Voir ma progression",
+    ]);
+    expect(screen.getByText("Connecté·e : Léa")).toBeInTheDocument();
+    const [, init] = callsTo(fetchMock, "POST", "/auth/login")[0];
+    expect(JSON.parse(init.body)).toEqual({ email: "lea@example.org", password: "correct horse battery" });
+    expect(init.credentials).toBe("same-origin");
+    // the session is an httpOnly cookie: nothing to steal from storage
+    expect(JSON.stringify({ ...window.localStorage, ...window.sessionStorage })).not.toMatch(/token|session/i);
+  });
+
+  it("explains a wrong password without saying which field is wrong", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(
+      server({ "GET /auth/me": () => apiError(401), "POST /auth/login": () => apiError(401) }),
+    );
+    render(<App />);
+    await user.type(await screen.findByLabelText("Adresse e-mail"), "lea@example.org");
+    await user.type(screen.getByLabelText("Mot de passe"), "wrong");
+    await user.click(screen.getByRole("button", { name: "Se connecter" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("E-mail ou mot de passe incorrect.");
+  });
+
+  it("signs up a teacher, who gets the class navigation", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(
+      server({ "GET /auth/me": () => apiError(401), "POST /auth/register": TEACHER, "GET /classes": [] }),
+    );
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: /Créer un compte/ }));
+    await user.type(screen.getByLabelText("Prénom ou pseudo"), "Mme Prof");
+    await user.type(screen.getByLabelText("Adresse e-mail"), "prof@example.org");
+    await user.type(screen.getByLabelText("Mot de passe"), "a long passphrase");
+    await user.click(screen.getByRole("radio", { name: "Enseignant·e" }));
+    await user.click(screen.getByRole("button", { name: "Créer mon compte" }));
+
+    expect(await screen.findByRole("heading", { name: "Mes classes" })).toBeInTheDocument();
+    const [, init] = callsTo(fetchMock, "POST", "/auth/register")[0];
+    expect(JSON.parse(init.body)).toEqual({
+      email: "prof@example.org",
+      password: "a long passphrase",
+      display_name: "Mme Prof",
+      role: "teacher",
+    });
+  });
+
+  it("sends the student's explicit preferences and continues the same conversation", async () => {
+    const user = userEvent.setup();
+    signedInStudent({
+      "POST /tutor/experiences": () => json({ ...(fixtures.flashcards as object), conversation_id: "conv-1" }),
+    });
     render(<App />);
 
-    await user.click(screen.getByRole("checkbox", { name: "Textes plus courts" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Textes plus courts" }));
     await user.selectOptions(screen.getByLabelText("Vision des couleurs"), "protanopia");
     await user.type(screen.getByLabelText("Que veux-tu faire ?"), "Fais-moi des flashcards");
     await user.click(screen.getByRole("button", { name: "Envoyer" }));
 
-    await screen.findByRole("heading", { name: "Résultat" });
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("/api/v1/tutor/experiences");
-    expect(init.headers.Authorization).toBe("Bearer dev-token-for-tests");
-    const body = JSON.parse(init.body);
+    await screen.findByRole("heading", { name: "Conversation en cours" });
+    expect(screen.getByText("Fais-moi des flashcards")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Question/ })).toBeInTheDocument();
+    expect(screen.getByText(/Données simulées/)).toBeInTheDocument();
+
+    const [first] = callsTo(fetchMock, "POST", "/tutor/experiences");
+    const init = first[1] as RequestInit & { headers: Record<string, string> };
+    expect(init.headers["X-Requested-With"]).toBe("fetch");
+    expect(init.headers).not.toHaveProperty("Authorization");
+    const body = JSON.parse(init.body as string);
     expect(body).toMatchObject({ message: "Fais-moi des flashcards", course_id: "demo-bio-101" });
     expect(body.preferences).toMatchObject({ short_segments: true, color_vision: "protanopia", high_contrast: false });
     expect(body).not.toHaveProperty("student_ref");
-    expect(await screen.findByRole("button", { name: /Question/ })).toBeInTheDocument();
-    expect(screen.getByText(/Données simulées/)).toBeInTheDocument();
+    expect(body).not.toHaveProperty("conversation_id");
+
+    await user.type(screen.getByLabelText("Que veux-tu faire ?"), "Encore");
+    await user.click(screen.getByRole("button", { name: "Envoyer" }));
+    await waitFor(() => expect(callsTo(fetchMock, "POST", "/tutor/experiences")).toHaveLength(2));
+    const second = JSON.parse(callsTo(fetchMock, "POST", "/tutor/experiences")[1][1].body);
+    expect(second.conversation_id).toBe("conv-1");
+  });
+
+  it("reopens a saved conversation from the history", async () => {
+    const user = userEvent.setup();
+    signedInStudent({
+      "GET /conversations": [
+        {
+          id: "conv-9",
+          title: "La photosynthèse",
+          course_id: "demo-bio-101",
+          message_count: 1,
+          created_at: "2026-12-01T10:00:00Z",
+          updated_at: "2026-12-01T10:05:00Z",
+        },
+      ],
+      "GET /conversations/conv-9": {
+        id: "conv-9",
+        title: "La photosynthèse",
+        course_id: "demo-bio-101",
+        message_count: 1,
+        created_at: "2026-12-01T10:00:00Z",
+        updated_at: "2026-12-01T10:05:00Z",
+        messages: [
+          {
+            id: 1,
+            kind: "experience",
+            user_text: "Explique la photosynthèse",
+            response: fixtures.explanation,
+            created_at: "2026-12-01T10:05:00Z",
+          },
+        ],
+      },
+    });
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Historique" }));
+    await user.click(await screen.findByRole("button", { name: /Reprendre/ }));
+    expect(await screen.findByText("Explique la photosynthèse")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Apprendre" })).toHaveAttribute("aria-current", "page");
   });
 
   it.each([
-    [401, "Jeton manquant ou invalide."],
     [403, "Tu n'as pas accès à cette action."],
     [504, "Le traitement a pris trop de temps. Réessaie."],
   ])("explains a %s in plain language", async (status, message) => {
     const user = userEvent.setup();
-    fetchMock.mockImplementation(() => json({ error: { code: "x", message: "m", request_id: "r" } }, status));
+    signedInStudent({ "POST /tutor/experiences": () => apiError(status) });
     render(<App />);
-    await user.type(screen.getByLabelText("Que veux-tu faire ?"), "Explique");
+    await user.type(await screen.findByLabelText("Que veux-tu faire ?"), "Explique");
     await user.click(screen.getByRole("button", { name: "Envoyer" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
   });
 
+  it("goes back to the sign-in page when the session has expired", async () => {
+    const user = userEvent.setup();
+    signedInStudent({ "POST /tutor/experiences": () => apiError(401) });
+    render(<App />);
+    await user.type(await screen.findByLabelText("Que veux-tu faire ?"), "Explique");
+    await user.click(screen.getByRole("button", { name: "Envoyer" }));
+    expect(await screen.findByRole("heading", { name: "Connexion" })).toBeInTheDocument();
+  });
+
   it("explains an unreachable server", async () => {
     const user = userEvent.setup();
-    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    signedInStudent({ "POST /tutor/experiences": () => Promise.reject(new TypeError("Failed to fetch")) });
     render(<App />);
-    await user.type(screen.getByLabelText("Que veux-tu faire ?"), "Explique");
+    await user.type(await screen.findByLabelText("Que veux-tu faire ?"), "Explique");
     await user.click(screen.getByRole("button", { name: "Envoyer" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Le serveur est injoignable");
   });
 
   it("shows a safe fallback when the server sends garbage", async () => {
     const user = userEvent.setup();
-    fetchMock.mockImplementation(() => json({ request_id: "r", workflow: "experience", status: "ok", ui: { blocks: "x" } }));
+    signedInStudent({
+      "POST /tutor/experiences": { request_id: "r", workflow: "experience", status: "ok", ui: { blocks: "x" } },
+    });
     render(<App />);
-    await user.type(screen.getByLabelText("Que veux-tu faire ?"), "Explique");
+    await user.type(await screen.findByLabelText("Que veux-tu faire ?"), "Explique");
     await user.click(screen.getByRole("button", { name: "Envoyer" }));
     expect(await screen.findByText(/n'a pas pu être affiché de façon sûre/)).toBeInTheDocument();
   });
 
-  it("requests the teacher report with only a class and a period", async () => {
-    const user = userEvent.setup();
-    fetchMock.mockImplementation(() => json(fixtures.teacher_report));
+  it("asks a new student for their profile once", async () => {
+    fetchMock.mockImplementation(server({ "GET /auth/me": STUDENT, "GET /profile": () => apiError(404) }));
     render(<App />);
-    await user.click(screen.getByRole("button", { name: "Enseignant" }));
-    await user.click(screen.getByRole("button", { name: "Générer le rapport" }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("/api/v1/teacher/reports");
-    expect(Object.keys(JSON.parse(init.body)).sort()).toEqual(["class_id", "period_end", "period_start"]);
-    expect(await screen.findByRole("table")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Passer/ })).toBeInTheDocument();
   });
 
-  it("keeps the development token in session storage only", async () => {
+  it("lets a teacher create a class and an invitation link to send", async () => {
     const user = userEvent.setup();
+    let classes: unknown[] = [];
+    fetchMock.mockImplementation(
+      server({
+        "GET /auth/me": TEACHER,
+        "GET /classes": () => json(classes),
+        "POST /classes": (body: unknown) => {
+          classes = [{ ...CLASS, name: (body as { name: string }).name }];
+          return json(classes[0], 201);
+        },
+        "GET /classes/class-1/students": [],
+        "GET /classes/class-1/invitations": [],
+        "POST /classes/class-1/invitations": () =>
+          json(
+          {
+            id: "inv-1",
+            email: "lea@example.org",
+            status: "pending",
+            created_at: "2026-12-01T10:00:00Z",
+            expires_at: "2026-12-08T10:00:00Z",
+            token: "tok_abcdefghijklmnopqrstuvwxyz",
+          },
+          201,
+        ),
+      }),
+    );
     render(<App />);
-    await user.click(screen.getByText("Connexion de développement"));
-    await user.clear(screen.getByLabelText("Jeton de développement"));
-    await user.type(screen.getByLabelText("Jeton de développement"), "new-token");
-    await user.click(screen.getByRole("button", { name: "Enregistrer le jeton" }));
-    expect(window.sessionStorage.getItem("tutor.dev-token")).toBe("new-token");
-    expect(JSON.stringify({ ...window.localStorage })).not.toContain("new-token");
+    expect(await screen.findByText(/pas encore de classe/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Nom de la nouvelle classe"), "5e A");
+    await user.click(screen.getByRole("button", { name: "Créer la classe" }));
+
+    await user.type(await screen.findByLabelText("E-mail de l'élève"), "lea@example.org");
+    await user.click(screen.getByRole("button", { name: "Créer l'invitation" }));
+
+    const link = (await screen.findByLabelText("Lien d'invitation")) as HTMLInputElement;
+    expect(link.value).toBe(`${window.location.origin}/?invite=tok_abcdefghijklmnopqrstuvwxyz`);
+    expect(screen.getByText(/valable 7 jours/)).toBeInTheDocument();
+    const mail = screen.getByRole("link", { name: "Envoyer par e-mail" });
+    expect(mail.getAttribute("href")).toMatch(/^mailto:lea%40example\.org\?subject=/);
+    expect(decodeURIComponent(mail.getAttribute("href")!)).toContain(link.value);
+  });
+
+  it("requests the class report for one of the teacher's classes and a period only", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(
+      server({ "GET /auth/me": TEACHER, "GET /classes": [CLASS], "POST /teacher/reports": fixtures.teacher_report }),
+    );
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Rapport de classe" }));
+    await screen.findByRole("option", { name: "5e A" });
+    await user.click(screen.getByRole("button", { name: "Générer le rapport" }));
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+    const body = JSON.parse(callsTo(fetchMock, "POST", "/teacher/reports")[0][1].body);
+    expect(Object.keys(body).sort()).toEqual(["class_id", "period_end", "period_start"]);
+    expect(body.class_id).toBe("class-1");
+  });
+
+  it("signs up an invited student into the class with the invited address", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/?invite=tok_abcdefghijklmnopqrstuvwxyz");
+    fetchMock.mockImplementation(
+      server({
+        "GET /auth/me": () => apiError(401),
+        "GET /invitations/tok_abcdefghijklmnopqrstuvwxyz": {
+          class_name: "5e A",
+          teacher_name: "Mme Prof",
+          email: "lea@example.org",
+          status: "pending",
+        },
+        "POST /auth/register": () => json(STUDENT, 201),
+        "GET /profile": PROFILE,
+      }),
+    );
+    render(<App />);
+    expect(await screen.findByText("Mme Prof t'invite à rejoindre la classe « 5e A ».")).toBeInTheDocument();
+    expect(screen.getByLabelText("Adresse e-mail")).toHaveValue("lea@example.org");
+    expect(screen.queryByRole("radio", { name: "Enseignant·e" })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("Prénom ou pseudo"), "Léa");
+    await user.type(screen.getByLabelText("Mot de passe"), "a long passphrase");
+    await user.click(screen.getByRole("button", { name: "Créer mon compte" }));
+
+    await screen.findByRole("navigation", { name: "Navigation principale" });
+    const body = JSON.parse(callsTo(fetchMock, "POST", "/auth/register")[0][1].body);
+    expect(body).toMatchObject({ role: "student", invitation_token: "tok_abcdefghijklmnopqrstuvwxyz" });
+    expect(window.location.search).toBe(""); // the token left the address bar
+    expect(screen.queryByText(/déjà été utilisée/)).not.toBeInTheDocument();
   });
 });

@@ -2,49 +2,19 @@ import { useEffect, useMemo, useState } from "react";
 import { PreferencesPanel } from "./a11y/PreferencesPanel";
 import { PreferencesProvider, usePreferences } from "./a11y/PreferencesContext";
 import { ActionsContext, type Actions } from "./api/ActionsContext";
-import { api, tokenStore } from "./api/client";
-import {
-  SUPPORTED_LANGUAGES,
-  type SupportedLanguage,
-  RTL_LANGUAGES,
-  setAppLanguage,
-  t,
-} from "./i18n";
+import { api, type InvitationPreview, type User } from "./api/client";
+import { AuthProvider, useAuth } from "./auth/AuthContext";
+import { clearInviteToken, invitationError, readInviteToken } from "./auth/invitation";
+import { SUPPORTED_LANGUAGES, type SupportedLanguage, setAppLanguage, t } from "./i18n";
+import type { MessageKey } from "./i18n";
+import { AuthPage } from "./pages/AuthPage";
+import { ClassesPage } from "./pages/ClassesPage";
+import { HistoryPage } from "./pages/HistoryPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
-import { StudentPage } from "./pages/StudentPage";
-import { TeacherPage } from "./pages/TeacherPage";
 import { ParentPage } from "./pages/ParentPage";
 import { ProgressPage } from "./pages/ProgressPage";
-
-// ---------------------------------------------------------------------------
-// Dev token panel (development only)
-// ---------------------------------------------------------------------------
-function DevToken() {
-  const [token, setToken] = useState(tokenStore.get());
-  const [saved, setSaved] = useState(false);
-  return (
-    <details className="panel">
-      <summary>{t("dev.title")}</summary>
-      <p className="muted">{t("dev.help")}</p>
-      <label className="field">
-        <span>{t("dev.token")}</span>
-        <input
-          type="password"
-          autoComplete="off"
-          value={token}
-          onChange={(e) => { setToken(e.target.value); setSaved(false); }}
-        />
-      </label>
-      <button
-        type="button"
-        onClick={() => { tokenStore.set(token.trim()); setSaved(true); }}
-      >
-        {t("dev.save")}
-      </button>
-      <p role="status">{saved && t("dev.saved")}</p>
-    </details>
-  );
-}
+import { StudentPage, errorMessage } from "./pages/StudentPage";
+import { TeacherPage } from "./pages/TeacherPage";
 
 // ---------------------------------------------------------------------------
 // Language selector
@@ -63,13 +33,11 @@ function LanguageSelector({
   onChange: (lang: SupportedLanguage) => void;
 }) {
   return (
-    <label className="lang-selector" aria-label="Langue de l'interface">
-      <select
-        value={current}
-        onChange={(e) => onChange(e.target.value as SupportedLanguage)}
-      >
+    <label className="lang-selector">
+      <span className="sr-only">Langue · Language · اللغة</span>
+      <select value={current} onChange={(e) => onChange(e.target.value as SupportedLanguage)}>
         {SUPPORTED_LANGUAGES.map((l) => (
-          <option key={l} value={l}>
+          <option key={l} value={l} lang={l}>
             {LANG_LABELS[l]}
           </option>
         ))}
@@ -79,24 +47,148 @@ function LanguageSelector({
 }
 
 // ---------------------------------------------------------------------------
-// App shell
+// Views by role
 // ---------------------------------------------------------------------------
-type View = "student" | "teacher" | "parent" | "progress";
+type StudentView = "learn" | "history" | "progress";
+type TeacherView = "classes" | "class_report" | "student_report";
+type View = StudentView | TeacherView;
 
-function Shell() {
+const VIEWS: Record<User["role"], { key: View; label: MessageKey }[]> = {
+  student: [
+    { key: "learn", label: "nav.learn" },
+    { key: "history", label: "nav.history" },
+    { key: "progress", label: "form.progress" },
+  ],
+  teacher: [
+    { key: "classes", label: "nav.classes" },
+    { key: "class_report", label: "nav.class_report" },
+    { key: "student_report", label: "nav.student_report" },
+  ],
+};
+
+const skippedKey = (user: User) => `tutor.onboarding.skipped.${user.id}`;
+
+/** A student signed in with an invitation link in the address bar: offer to join the class. */
+function InvitationBanner({ token, user }: { token: string; user: User }) {
+  const [preview, setPreview] = useState<InvitationPreview | null>(null);
+  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  const [hidden, setHidden] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .previewInvitation(token)
+      .then((p) => {
+        if (cancelled) return;
+        if (p.status === "pending") setPreview(p);
+        else setMessage({ text: t(p.status === "accepted" ? "invite.used" : "invite.expired"), ok: false });
+      })
+      .catch((e) => !cancelled && setMessage({ text: invitationError(e), ok: false }));
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  async function accept() {
+    try {
+      const joined = await api.acceptInvitation(token);
+      clearInviteToken();
+      setPreview(null);
+      setMessage({ text: t("invite.joined", { class: joined.name }), ok: true });
+    } catch (e) {
+      setMessage({ text: invitationError(e), ok: false });
+    }
+  }
+
+  function dismiss() {
+    clearInviteToken();
+    setHidden(true);
+  }
+
+  if (hidden) return null;
+  return (
+    <div className={`callout stack ${message?.ok ? "callout-success" : "callout-warning"}`} role="status">
+      {preview && (
+        <>
+          <p>{t("invite.banner", { teacher: preview.teacher_name, class: preview.class_name })}</p>
+          {user.role === "teacher" ? (
+            <p>{t("invite.teacher_cannot_join")}</p>
+          ) : (
+            <div className="row">
+              <button type="button" onClick={() => void accept()}>
+                {t("invite.accept")}
+              </button>
+              <button type="button" className="secondary" onClick={dismiss}>
+                {t("invite.dismiss")}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      {message && <p>{message.text}</p>}
+    </div>
+  );
+}
+
+function AccountPanel() {
+  const { sessionExpired } = useAuth();
+  const [error, setError] = useState<string | null>(null);
+
+  async function deleteAccount() {
+    if (!window.confirm(t("account.delete_confirm"))) return;
+    try {
+      await api.deleteAccount();
+      sessionExpired();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }
+
+  return (
+    <div className="panel">
+      <button type="button" className="secondary" onClick={() => void deleteAccount()}>
+        {t("account.delete")}
+      </button>
+      {error && (
+        <p role="alert" className="callout callout-error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Workspace({
+  user,
+  view,
+  navigate,
+}: {
+  user: User;
+  view: View;
+  navigate: (view: View) => void;
+}) {
   const { preferences } = usePreferences();
-  const [view, setView] = useState<View>("student");
-  const [language, setLanguage] = useState<SupportedLanguage>("fr");
-
-  // Onboarding: shown once per session if not already done
-  const [onboardingDone, setOnboardingDone] = useState<boolean>(
-    () => !!sessionStorage.getItem("tutor.onboarding.done"),
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [onboarding, setOnboarding] = useState<"checking" | "needed" | "done">(
+    user.role === "student" ? "checking" : "done",
   );
 
-  // Sync language → document direction + HTML lang
+  // The profile lives server-side: the wizard is shown until the student has one (or skips it).
   useEffect(() => {
-    setAppLanguage(language);
-  }, [language]);
+    if (user.role !== "student") return;
+    if (window.localStorage.getItem(skippedKey(user))) {
+      setOnboarding("done");
+      return;
+    }
+    let cancelled = false;
+    api
+      .getProfile()
+      .then((profile) => !cancelled && setOnboarding(profile ? "done" : "needed"))
+      .catch(() => !cancelled && setOnboarding("done")); // never block the app on this check
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   const actions = useMemo<Actions>(
     () => ({
@@ -107,53 +199,119 @@ function Shell() {
     [preferences],
   );
 
-  // Show onboarding wizard for new students (student view only)
-  if (!onboardingDone && view === "student") {
+  if (onboarding === "checking") {
     return (
-      <ActionsContext.Provider value={actions}>
-        <OnboardingPage onDone={() => setOnboardingDone(true)} />
-      </ActionsContext.Provider>
+      <p role="status" className="muted">
+        {t("auth.loading")}
+      </p>
+    );
+  }
+  if (onboarding === "needed") {
+    return (
+      <OnboardingPage
+        onDone={({ skipped }) => {
+          if (skipped) window.localStorage.setItem(skippedKey(user), "1");
+          setOnboarding("done");
+        }}
+      />
     );
   }
 
-  const NAV_VIEWS: { key: View; label: string }[] = [
-    { key: "student",  label: t("nav.student") },
-    { key: "teacher",  label: t("nav.teacher") },
-    { key: "parent",   label: t("nav.parent") },
-    { key: "progress", label: t("form.progress") },
-  ];
-
   return (
     <ActionsContext.Provider value={actions}>
+      {view === "learn" && (
+        <StudentPage conversationId={conversationId} onConversationChange={setConversationId} />
+      )}
+      {view === "history" && (
+        <HistoryPage
+          onOpen={(id) => {
+            setConversationId(id);
+            navigate("learn");
+          }}
+        />
+      )}
+      {view === "progress" && <ProgressPage />}
+      {view === "classes" && <ClassesPage />}
+      {view === "class_report" && <TeacherPage />}
+      {view === "student_report" && <ParentPage />}
+    </ActionsContext.Provider>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// App shell
+// ---------------------------------------------------------------------------
+function Shell() {
+  const { state, logout } = useAuth();
+  const [language, setLanguage] = useState<SupportedLanguage>("fr");
+  // Read on every render: the token leaves the address bar once used or dismissed.
+  const inviteToken = readInviteToken();
+  const [view, setView] = useState<View | null>(null);
+
+  // Sync language → document direction + HTML lang
+  useEffect(() => {
+    setAppLanguage(language);
+  }, [language]);
+
+  const user = state.status === "authenticated" ? state.user : null;
+  const views = user ? VIEWS[user.role] : [];
+  const current: View | null = user
+    ? views.some((v) => v.key === view)
+      ? (view as View)
+      : views[0].key
+    : null;
+
+  return (
+    <>
       <a href="#main" className="skip-link">
         {t("app.skip")}
       </a>
       <header>
         <h1>{t("app.title")}</h1>
-        <nav aria-label={t("nav.label")}>
-          {NAV_VIEWS.map(({ key, label }) => (
-            <button
-              key={key}
-              type="button"
-              className={view === key ? "tab active" : "tab"}
-              aria-current={view === key ? "page" : undefined}
-              onClick={() => setView(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-        <LanguageSelector current={language} onChange={setLanguage} />
+        <div className="user-bar">
+          {user && (
+            <>
+              <span>{t("auth.signed_in_as", { name: user.display_name })}</span>
+              <button type="button" className="secondary" onClick={() => void logout()}>
+                {t("auth.logout")}
+              </button>
+            </>
+          )}
+          <LanguageSelector current={language} onChange={setLanguage} />
+        </div>
+        {user && (
+          <nav aria-label={t("nav.label")}>
+            {views.map(({ key, label }) => (
+              <button
+                key={key}
+                type="button"
+                className={current === key ? "tab active" : "tab"}
+                aria-current={current === key ? "page" : undefined}
+                onClick={() => setView(key)}
+              >
+                {t(label)}
+              </button>
+            ))}
+          </nav>
+        )}
       </header>
       <main id="main">
-        {view === "student"  && <StudentPage />}
-        {view === "teacher"  && <TeacherPage />}
-        {view === "parent"   && <ParentPage />}
-        {view === "progress" && <ProgressPage />}
+        {state.status === "loading" && (
+          <p role="status" className="muted">
+            {t("auth.loading")}
+          </p>
+        )}
+        {state.status === "anonymous" && <AuthPage inviteToken={inviteToken} />}
+        {user && current && (
+          <>
+            {inviteToken && <InvitationBanner token={inviteToken} user={user} />}
+            <Workspace key={user.id} user={user} view={current} navigate={setView} />
+          </>
+        )}
         <PreferencesPanel />
-        <DevToken />
+        {user && <AccountPanel />}
       </main>
-    </ActionsContext.Provider>
+    </>
   );
 }
 
@@ -163,7 +321,9 @@ function Shell() {
 export default function App() {
   return (
     <PreferencesProvider>
-      <Shell />
+      <AuthProvider>
+        <Shell />
+      </AuthProvider>
     </PreferencesProvider>
   );
 }

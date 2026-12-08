@@ -1,11 +1,11 @@
 /**
- * ParentPage — progress report for a parent or supervisor.
+ * ParentPage — progress report on one student (teacher: the students of their classes).
  *
  * Calls POST /api/v1/parent/reports and renders the resulting UISpec.
  * Provides a "Download PDF" button that calls GET /parent/reports/{id}/pdf.
  */
-import { useState, type FormEvent } from "react";
-import { api } from "../api/client";
+import { useEffect, useState, type FormEvent } from "react";
+import { api, type Student } from "../api/client";
 import { t } from "../i18n";
 import { UISpecRenderer } from "../renderer/UISpecRenderer";
 import type { TutorResponse } from "../ui-schema/schema";
@@ -15,6 +15,7 @@ const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
 export function ParentPage() {
   const today = new Date();
+  const [students, setStudents] = useState<Student[] | null>(null);
   const [studentRef, setStudentRef] = useState("");
   const [start, setStart] = useState(isoDay(new Date(today.getTime() - 30 * 86_400_000)));
   const [end, setEnd] = useState(isoDay(today));
@@ -23,6 +24,22 @@ export function ParentPage() {
   const [pdfBusy, setPdfBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [response, setResponse] = useState<TutorResponse | null>(null);
+
+  // The students of every class the teacher owns (a student in two classes is listed once).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const classes = await api.listClasses();
+      const lists = await Promise.all(classes.map((c) => api.classStudents(c.id)));
+      const unique = [...new Map(lists.flat().map((s) => [s.id, s])).values()];
+      if (cancelled) return;
+      setStudents(unique);
+      setStudentRef(unique[0]?.id ?? "");
+    })().catch((e) => !cancelled && setError(errorMessage(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -61,15 +78,18 @@ export function ParentPage() {
       <form onSubmit={onSubmit} className="panel">
         <h2>{t("parent.title")}</h2>
         <p className="muted">{t("parent.note")}</p>
+        {students?.length === 0 && (
+          <p className="callout callout-warning">{t("parent.no_students")}</p>
+        )}
         <label className="field">
           <span>{t("parent.student_ref")}</span>
-          <input
-            value={studentRef}
-            onChange={(e) => setStudentRef(e.target.value)}
-            required
-            maxLength={64}
-            placeholder="student-dev-1"
-          />
+          <select value={studentRef} onChange={(e) => setStudentRef(e.target.value)} required>
+            {students?.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.display_name} — {s.email}
+              </option>
+            ))}
+          </select>
         </label>
         <label className="field">
           <span>{t("parent.start")}</span>
@@ -100,7 +120,7 @@ export function ParentPage() {
             <option value="en">English</option>
           </select>
         </label>
-        <button type="submit" disabled={busy}>
+        <button type="submit" disabled={busy || !studentRef}>
           {busy ? t("form.sending") : t("parent.send")}
         </button>
       </form>

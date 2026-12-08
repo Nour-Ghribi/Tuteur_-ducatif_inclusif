@@ -1,5 +1,5 @@
 {
-  "request_id": "d11691ad5fa14351a668809da1670432",
+  "request_id": "f4f02a251bad452592c1666217d6d567",
   "workflow": "experience",
   "intent": "explain",
   "status": "degraded",
@@ -14,7 +14,7 @@
       }
     ],
     "meta": {
-      "language": null,
+      "language": "fr",
       "grounding": "not_applicable",
       "sources": [],
       "verification": null,
@@ -29,5 +29,6 @@
       "prompt_version": null,
       "model_id": null
     }
-  }
+  },
+  "conversation_id": "8e776aa6851e4e84bcf8cd51b0a37c1f"
 }
