@@ -73,6 +73,7 @@ describe("application shell", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Aller au contenu principal" })).toHaveAttribute("href", "#main");
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument(); // preferences sit behind a button
     const results = await axe.run(container, {
       rules: { "color-contrast": { enabled: false }, region: { enabled: false } },
     });
@@ -93,14 +94,42 @@ describe("application shell", () => {
     expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual([
       "Apprendre",
       "Historique",
-      "Voir ma progression",
+      "Progression",
     ]);
-    expect(screen.getByText("Connecté·e : Léa")).toBeInTheDocument();
+    expect(screen.getByText("Léa")).toBeInTheDocument(); // the signed-in user's card
+    expect(screen.getByRole("heading", { level: 1, name: "Apprendre" })).toBeInTheDocument();
     const [, init] = callsTo(fetchMock, "POST", "/auth/login")[0];
     expect(JSON.parse(init.body)).toEqual({ email: "lea@example.org", password: "correct horse battery" });
     expect(init.credentials).toBe("same-origin");
     // the session is an httpOnly cookie: nothing to steal from storage
     expect(JSON.stringify({ ...window.localStorage, ...window.sessionStorage })).not.toMatch(/token|session/i);
+  });
+
+  it("opens the accessibility settings from the sign-in page and gives focus back on close", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(server({ "GET /auth/me": () => apiError(401) }));
+    render(<App />);
+    const opener = await screen.findByRole("button", { name: "Accessibilité" });
+    await user.click(opener);
+    const dialog = screen.getByRole("dialog", { name: "Accessibilité et préférences" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(within(dialog).getByRole("button", { name: "Fermer" })).toHaveFocus();
+    expect(within(dialog).queryByRole("button", { name: "Supprimer mon compte" })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Fermer" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
+  it("switches the whole page to Arabic, right to left, at once", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(server({ "GET /auth/me": () => apiError(401) }));
+    render(<App />);
+    await user.selectOptions(await screen.findByLabelText(/Langue/), "ar");
+    expect(document.documentElement).toHaveAttribute("dir", "rtl");
+    expect(screen.getByRole("heading", { level: 1 })).not.toHaveTextContent("Connexion");
+    await user.selectOptions(screen.getByLabelText(/Langue/), "fr");
+    expect(document.documentElement).toHaveAttribute("dir", "ltr");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Connexion");
   });
 
   it("explains a wrong password without saying which field is wrong", async () => {
@@ -145,8 +174,13 @@ describe("application shell", () => {
     });
     render(<App />);
 
-    await user.click(await screen.findByRole("checkbox", { name: "Textes plus courts" }));
-    await user.selectOptions(screen.getByLabelText("Vision des couleurs"), "protanopia");
+    // the accessibility preferences live in a dialog opened from the header
+    await user.click(await screen.findByRole("button", { name: "Accessibilité" }));
+    const settings = screen.getByRole("dialog", { name: "Accessibilité et préférences" });
+    await user.click(within(settings).getByRole("checkbox", { name: "Textes plus courts" }));
+    await user.selectOptions(within(settings).getByLabelText("Vision des couleurs"), "protanopia");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await user.type(screen.getByLabelText("Que veux-tu faire ?"), "Fais-moi des flashcards");
     await user.click(screen.getByRole("button", { name: "Envoyer" }));
 

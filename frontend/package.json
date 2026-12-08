@@ -12,6 +12,7 @@
     "fixtures": "python ../backend/agentic/scripts/export_ui_fixtures.py src/ui-schema/__fixtures__"
   },
   "dependencies": {
+    "lucide-react": "^1.89.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"

@@ -5,6 +5,7 @@
  * copied or sent through the teacher's own email client (``mailto:``): the platform itself does
  * not send email.
  */
+import { Copy, Mail, Plus, UserPlus, Users, X } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   ApiError,
@@ -53,36 +54,54 @@ export function ClassesPage() {
 
   const current = classes?.find((c) => c.id === selected) ?? null;
   return (
-    <section aria-labelledby="classes-title">
-      <h2 id="classes-title">{t("classes.title")}</h2>
+    <section aria-label={t("classes.title")}>
       {error && (
         <p role="alert" className="callout callout-error">
           {error}
         </p>
       )}
 
-      <form onSubmit={create} className="panel row-form">
-        <label className="field">
-          <span>{t("classes.name")}</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} />
-        </label>
-        <button type="submit" disabled={busy || !name.trim()}>
-          {t("classes.create")}
-        </button>
+      <form onSubmit={create} className="panel">
+        <h2 className="section-title">
+          <Plus aria-hidden="true" size={20} />
+          {t("classes.new_title")}
+        </h2>
+        <div className="new-class">
+          <label className="field">
+            <span>{t("classes.name")}</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} />
+          </label>
+          <button type="submit" disabled={busy || !name.trim()}>
+            {t("classes.create")}
+          </button>
+        </div>
       </form>
 
-      {classes?.length === 0 && <p className="muted">{t("classes.empty")}</p>}
+      {classes?.length === 0 && (
+        <div className="empty-state">
+          <Users aria-hidden="true" size={32} />
+          <p>{t("classes.empty")}</p>
+        </div>
+      )}
       {classes && classes.length > 0 && (
-        <label className="field">
-          <span>{t("classes.pick")}</span>
-          <select value={selected ?? ""} onChange={(e) => setSelected(e.target.value)}>
-            {classes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({c.student_count})
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="class-grid" role="group" aria-label={t("classes.pick")}>
+          {classes.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              className="class-card"
+              aria-pressed={c.id === selected}
+              onClick={() => setSelected(c.id)}
+            >
+              <span className="class-banner" aria-hidden="true" />
+              <strong>{c.name}</strong>
+              <span>
+                <Users aria-hidden="true" size={16} />
+                {t("classes.count", { count: c.student_count })}
+              </span>
+            </button>
+          ))}
+        </div>
       )}
       {current && <ClassDetail key={current.id} schoolClass={current} onChange={reload} />}
     </section>
@@ -170,100 +189,133 @@ function ClassDetail({
     )}`;
 
   return (
-    <div className="panel">
-      <h3>{schoolClass.name}</h3>
+    <section aria-labelledby="class-detail-title">
+      <h2 id="class-detail-title">{schoolClass.name}</h2>
       {error && (
         <p role="alert" className="callout callout-error">
           {error}
         </p>
       )}
-
-      <h4>{t("classes.students", { count: students.length })}</h4>
-      {students.length === 0 ? (
-        <p className="muted">{t("classes.no_students")}</p>
-      ) : (
-        <ul className="plain-list">
-          {students.map((s) => (
-            <li key={s.id} className="row">
-              <span>
-                <strong>{s.display_name}</strong> — {s.email} ·{" "}
-                {t("classes.joined_on", { date: formatDate(s.joined_at) })}
-              </span>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() =>
-                  window.confirm(t("classes.remove_confirm", { name: s.display_name })) &&
-                  void act(() => api.removeStudent(schoolClass.id, s.id))
-                }
-              >
-                {t("classes.remove", { name: s.display_name })}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <form onSubmit={invite}>
-        <h4>{t("classes.invite_title")}</h4>
-        <label className="field">
-          <span>{t("classes.invite_email")}</span>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            maxLength={254}
-            autoComplete="off"
-          />
-        </label>
-        <button type="submit" disabled={busy || !email.trim()}>
-          {t("classes.invite_send")}
-        </button>
-      </form>
-
-      {created && (
-        <div className="callout callout-success stack" role="status">
-          <p>{t("classes.invite_created", { email: created.email, days: created.days })}</p>
-          <label className="field">
-            <span>{t("classes.link")}</span>
-            <input value={created.link} readOnly onFocus={(e) => e.currentTarget.select()} />
-          </label>
-          <div className="row">
-            <button type="button" onClick={() => void copy(created.link)}>
-              {t("classes.copy")}
-            </button>
-            <a className="button secondary" href={mailto(created)}>
-              {t("classes.mail")}
-            </a>
-          </div>
-          {copied && <p>{t("classes.copied")}</p>}
-        </div>
-      )}
-
-      {invitations.length > 0 && (
-        <>
-          <h4>{t("classes.invitations")}</h4>
-          <ul className="plain-list">
-            {invitations.map((i) => (
-              <li key={i.id} className="row">
-                <span>
-                  {i.email} — {t(`classes.status.${i.status}`)}
-                </span>
-                {i.status === "pending" && (
+      <div className="two-col">
+        <div className="panel">
+          <h3 className="section-title">
+            <Users aria-hidden="true" size={20} />
+            {t("classes.students", { count: students.length })}
+          </h3>
+          {students.length === 0 ? (
+            <p className="muted">
+              {t("classes.no_students")} {t("classes.empty_students_hint")}
+            </p>
+          ) : (
+            <ul className="plain-list">
+              {students.map((s) => (
+                <li key={s.id}>
+                  <span className="person">
+                    <span className="avatar" aria-hidden="true">
+                      {s.display_name.trim().charAt(0).toUpperCase() || "?"}
+                    </span>
+                    <span>
+                      <strong>{s.display_name}</strong>
+                      <small>
+                        {s.email} · {t("classes.joined_on", { date: formatDate(s.joined_at) })}
+                      </small>
+                    </span>
+                  </span>
                   <button
                     type="button"
-                    className="secondary"
-                    onClick={() => void act(() => api.revokeInvitation(schoolClass.id, i.id))}
+                    className="ghost"
+                    aria-label={t("classes.remove", { name: s.display_name })}
+                    title={t("classes.remove", { name: s.display_name })}
+                    onClick={() =>
+                      window.confirm(t("classes.remove_confirm", { name: s.display_name })) &&
+                      void act(() => api.removeStudent(schoolClass.id, s.id))
+                    }
                   >
-                    {t("classes.revoke", { email: i.email })}
+                    <X aria-hidden="true" size={18} />
                   </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {invitations.length > 0 && (
+            <>
+              <h3>{t("classes.invitations")}</h3>
+              <ul className="plain-list">
+                {invitations.map((i) => (
+                  <li key={i.id}>
+                    <span>
+                      {i.email}{" "}
+                      <span
+                        className={`pill ${
+                          i.status === "accepted" ? "pill-ok" : i.status === "pending" ? "pill-warn" : "pill-muted"
+                        }`}
+                      >
+                        {t(`classes.status.${i.status}`)}
+                      </span>
+                    </span>
+                    {i.status === "pending" && (
+                      <button
+                        type="button"
+                        className="ghost"
+                        aria-label={t("classes.revoke", { email: i.email })}
+                        title={t("classes.revoke", { email: i.email })}
+                        onClick={() => void act(() => api.revokeInvitation(schoolClass.id, i.id))}
+                      >
+                        <X aria-hidden="true" size={18} />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+
+        <div className="panel">
+          <form onSubmit={invite}>
+            <h3 className="section-title">
+              <UserPlus aria-hidden="true" size={20} />
+              {t("classes.invite_title")}
+            </h3>
+            <label className="field">
+              <span>{t("classes.invite_email")}</span>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                maxLength={254}
+                autoComplete="off"
+              />
+            </label>
+            <button type="submit" className="block" disabled={busy || !email.trim()}>
+              {t("classes.invite_send")}
+            </button>
+          </form>
+
+          {created && (
+            <div className="callout callout-success stack" role="status">
+              <p>{t("classes.invite_created", { email: created.email, days: created.days })}</p>
+              <label className="field">
+                <span>{t("classes.link")}</span>
+                <input value={created.link} readOnly onFocus={(e) => e.currentTarget.select()} />
+              </label>
+              <div className="row">
+                <button type="button" onClick={() => void copy(created.link)}>
+                  <Copy aria-hidden="true" size={18} />
+                  {t("classes.copy")}
+                </button>
+                <a className="button secondary" href={mailto(created)}>
+                  <Mail aria-hidden="true" size={18} />
+                  {t("classes.mail")}
+                </a>
+              </div>
+              {copied && <p>{t("classes.copied")}</p>}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }

@@ -50,8 +50,7 @@ export function ProgressPage() {
   if (!response) return null;
 
   return (
-    <section aria-labelledby="progress-title">
-      <h2 id="progress-title">{t("progress.title")}</h2>
+    <section aria-label={t("progress.title")}>
       <UISpecRenderer ui={response.ui} />
     </section>
   );

@@ -1,10 +1,21 @@
+import {
+  Accessibility,
+  BarChart3,
+  History,
+  LogOut,
+  MessageSquareText,
+  UserRound,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { PreferencesPanel } from "./a11y/PreferencesPanel";
 import { PreferencesProvider, usePreferences } from "./a11y/PreferencesContext";
 import { ActionsContext, type Actions } from "./api/ActionsContext";
 import { api, type InvitationPreview, type User } from "./api/client";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { clearInviteToken, invitationError, readInviteToken } from "./auth/invitation";
+import { Brand } from "./components/Brand";
+import { SettingsDrawer } from "./components/SettingsDrawer";
 import { SUPPORTED_LANGUAGES, type SupportedLanguage, setAppLanguage, t } from "./i18n";
 import type { MessageKey } from "./i18n";
 import { AuthPage } from "./pages/AuthPage";
@@ -17,7 +28,7 @@ import { StudentPage, errorMessage } from "./pages/StudentPage";
 import { TeacherPage } from "./pages/TeacherPage";
 
 // ---------------------------------------------------------------------------
-// Language selector
+// Header controls
 // ---------------------------------------------------------------------------
 const LANG_LABELS: Record<SupportedLanguage, string> = {
   fr: "Français",
@@ -46,6 +57,27 @@ function LanguageSelector({
   );
 }
 
+/** Language and accessibility controls, shown above every page (signed in or not). */
+function TopBar({
+  language,
+  onLanguage,
+  onSettings,
+}: {
+  language: SupportedLanguage;
+  onLanguage(lang: SupportedLanguage): void;
+  onSettings(): void;
+}) {
+  return (
+    <div className="topbar">
+      <button type="button" className="ghost" onClick={onSettings} aria-haspopup="dialog">
+        <Accessibility aria-hidden="true" size={20} />
+        {t("settings.open")}
+      </button>
+      <LanguageSelector current={language} onChange={onLanguage} />
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Views by role
 // ---------------------------------------------------------------------------
@@ -53,16 +85,16 @@ type StudentView = "learn" | "history" | "progress";
 type TeacherView = "classes" | "class_report" | "student_report";
 type View = StudentView | TeacherView;
 
-const VIEWS: Record<User["role"], { key: View; label: MessageKey }[]> = {
+const VIEWS: Record<User["role"], { key: View; label: MessageKey; icon: LucideIcon }[]> = {
   student: [
-    { key: "learn", label: "nav.learn" },
-    { key: "history", label: "nav.history" },
-    { key: "progress", label: "form.progress" },
+    { key: "learn", label: "nav.learn", icon: MessageSquareText },
+    { key: "history", label: "nav.history", icon: History },
+    { key: "progress", label: "nav.progress", icon: BarChart3 },
   ],
   teacher: [
-    { key: "classes", label: "nav.classes" },
-    { key: "class_report", label: "nav.class_report" },
-    { key: "student_report", label: "nav.student_report" },
+    { key: "classes", label: "nav.classes", icon: Users },
+    { key: "class_report", label: "nav.class_report", icon: BarChart3 },
+    { key: "student_report", label: "nav.student_report", icon: UserRound },
   ],
 };
 
@@ -105,7 +137,7 @@ function InvitationBanner({ token, user }: { token: string; user: User }) {
     setHidden(true);
   }
 
-  if (hidden) return null;
+  if (hidden || (!preview && !message)) return null;
   return (
     <div className={`callout stack ${message?.ok ? "callout-success" : "callout-warning"}`} role="status">
       {preview && (
@@ -130,7 +162,7 @@ function InvitationBanner({ token, user }: { token: string; user: User }) {
   );
 }
 
-function AccountPanel() {
+function AccountSettings() {
   const { sessionExpired } = useAuth();
   const [error, setError] = useState<string | null>(null);
 
@@ -145,8 +177,10 @@ function AccountPanel() {
   }
 
   return (
-    <div className="panel">
-      <button type="button" className="secondary" onClick={() => void deleteAccount()}>
+    <>
+      <h3>{t("settings.account")}</h3>
+      <p className="muted">{t("settings.account_note")}</p>
+      <button type="button" className="danger" onClick={() => void deleteAccount()}>
         {t("account.delete")}
       </button>
       {error && (
@@ -154,7 +188,18 @@ function AccountPanel() {
           {error}
         </p>
       )}
-    </div>
+    </>
+  );
+}
+
+function PageHeader({ view }: { view: View }) {
+  return (
+    <header className="page-header">
+      <div>
+        <h1>{t(`page.${view}.title` as MessageKey)}</h1>
+        <p>{t(`page.${view}.subtitle` as MessageKey)}</p>
+      </div>
+    </header>
   );
 }
 
@@ -219,13 +264,22 @@ function Workspace({
 
   return (
     <ActionsContext.Provider value={actions}>
+      <PageHeader view={view} />
       {view === "learn" && (
-        <StudentPage conversationId={conversationId} onConversationChange={setConversationId} />
+        <StudentPage
+          userName={user.display_name}
+          conversationId={conversationId}
+          onConversationChange={setConversationId}
+        />
       )}
       {view === "history" && (
         <HistoryPage
           onOpen={(id) => {
             setConversationId(id);
+            navigate("learn");
+          }}
+          onNew={() => {
+            setConversationId(null);
             navigate("learn");
           }}
         />
@@ -238,20 +292,75 @@ function Workspace({
   );
 }
 
+function Sidebar({
+  user,
+  current,
+  onNavigate,
+  onLogout,
+}: {
+  user: User;
+  current: View;
+  onNavigate(view: View): void;
+  onLogout(): void;
+}) {
+  return (
+    <aside className="sidebar" aria-label={t("nav.section")}>
+      <Brand />
+      <nav aria-label={t("nav.label")}>
+        <p className="nav-heading" aria-hidden="true">
+          {t("nav.section")}
+        </p>
+        <ul className="nav-list">
+          {VIEWS[user.role].map(({ key, label, icon: Icon }) => (
+            <li key={key}>
+              <button
+                type="button"
+                className="nav-item"
+                aria-current={current === key ? "page" : undefined}
+                onClick={() => onNavigate(key)}
+              >
+                <Icon aria-hidden="true" size={20} />
+                {t(label)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="sidebar-footer">
+        <div className="user-card">
+          <span className="avatar" aria-hidden="true">
+            {user.display_name.trim().charAt(0).toUpperCase() || "?"}
+          </span>
+          <span className="who">
+            <strong>{user.display_name}</strong>
+            <span>{t(`role.${user.role}`)}</span>
+          </span>
+        </div>
+        <button type="button" className="ghost nav-item" onClick={onLogout}>
+          <LogOut aria-hidden="true" size={20} />
+          {t("auth.logout")}
+        </button>
+      </div>
+    </aside>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // App shell
 // ---------------------------------------------------------------------------
 function Shell() {
   const { state, logout } = useAuth();
   const [language, setLanguage] = useState<SupportedLanguage>("fr");
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // Read on every render: the token leaves the address bar once used or dismissed.
   const inviteToken = readInviteToken();
   const [view, setView] = useState<View | null>(null);
 
-  // Sync language → document direction + HTML lang
-  useEffect(() => {
-    setAppLanguage(language);
-  }, [language]);
+  // The translator reads the current language while rendering: switch it before re-rendering.
+  const changeLanguage = (lang: SupportedLanguage) => {
+    setAppLanguage(lang);
+    setLanguage(lang);
+  };
 
   const user = state.status === "authenticated" ? state.user : null;
   const views = user ? VIEWS[user.role] : [];
@@ -261,56 +370,40 @@ function Shell() {
       : views[0].key
     : null;
 
+  const topBar = (
+    <TopBar language={language} onLanguage={changeLanguage} onSettings={() => setSettingsOpen(true)} />
+  );
+
   return (
     <>
       <a href="#main" className="skip-link">
         {t("app.skip")}
       </a>
-      <header>
-        <h1>{t("app.title")}</h1>
-        <div className="user-bar">
-          {user && (
-            <>
-              <span>{t("auth.signed_in_as", { name: user.display_name })}</span>
-              <button type="button" className="secondary" onClick={() => void logout()}>
-                {t("auth.logout")}
-              </button>
-            </>
-          )}
-          <LanguageSelector current={language} onChange={setLanguage} />
-        </div>
-        {user && (
-          <nav aria-label={t("nav.label")}>
-            {views.map(({ key, label }) => (
-              <button
-                key={key}
-                type="button"
-                className={current === key ? "tab active" : "tab"}
-                aria-current={current === key ? "page" : undefined}
-                onClick={() => setView(key)}
-              >
-                {t(label)}
-              </button>
-            ))}
-          </nav>
-        )}
-      </header>
-      <main id="main">
-        {state.status === "loading" && (
+      {state.status === "loading" && (
+        <main id="main">
           <p role="status" className="muted">
             {t("auth.loading")}
           </p>
-        )}
-        {state.status === "anonymous" && <AuthPage inviteToken={inviteToken} />}
-        {user && current && (
-          <>
-            {inviteToken && <InvitationBanner token={inviteToken} user={user} />}
-            <Workspace key={user.id} user={user} view={current} navigate={setView} />
-          </>
-        )}
-        <PreferencesPanel />
-        {user && <AccountPanel />}
-      </main>
+        </main>
+      )}
+      {state.status === "anonymous" && <AuthPage inviteToken={inviteToken} topBar={topBar} />}
+      {user && current && (
+        <div className="app-shell">
+          <Sidebar user={user} current={current} onNavigate={setView} onLogout={() => void logout()} />
+          <div className="content">
+            {topBar}
+            <main id="main">
+              {inviteToken && <InvitationBanner token={inviteToken} user={user} />}
+              <Workspace key={user.id} user={user} view={current} navigate={setView} />
+            </main>
+          </div>
+        </div>
+      )}
+      {settingsOpen && (
+        <SettingsDrawer onClose={() => setSettingsOpen(false)}>
+          {user && <AccountSettings />}
+        </SettingsDrawer>
+      )}
     </>
   );
 }

@@ -87,6 +87,10 @@ class AccessibilityPreferences(StrictModel):
     high_contrast: bool = False
     color_vision: ColorVisionDeficiency = ColorVisionDeficiency.NONE
     text_scale: float = Field(1.0, ge=1.0, le=2.0)
+    # Read aloud (the graph's audio step reads these; the UI's preference panel sends them).
+    audio_enabled: bool = False
+    audio_speed: float = Field(1.0, ge=0.5, le=2.0)
+    karaoke_mode: bool = False
 
     def declared_needs(self) -> list[str]:
         needs = [

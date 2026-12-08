@@ -49,7 +49,6 @@ export function TeacherPage() {
   return (
     <>
       <form onSubmit={onSubmit} className="panel">
-        <h2>{t("teacher.title")}</h2>
         <p className="muted">{t("teacher.note")}</p>
         {classes?.length === 0 && <p className="callout callout-warning">{t("teacher.no_class")}</p>}
         <label className="field">

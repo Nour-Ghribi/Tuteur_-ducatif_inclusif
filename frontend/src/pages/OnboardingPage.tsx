@@ -129,7 +129,7 @@ export function OnboardingPage({ onDone }: Props) {
   };
 
   return (
-    <div className="onboarding panel" role="main" aria-label={t("onboarding.title")}>
+    <section className="onboarding panel" aria-label={t("onboarding.title")}>
       {/* Header */}
       <h1>{t("onboarding.title")}</h1>
       <p className="muted">{t("onboarding.subtitle")}</p>
@@ -247,6 +247,6 @@ export function OnboardingPage({ onDone }: Props) {
           {t("onboarding.skip")}
         </button>
       </div>
-    </div>
+    </section>
   );
 }

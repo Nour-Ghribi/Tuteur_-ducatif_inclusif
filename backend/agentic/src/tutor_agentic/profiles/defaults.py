@@ -159,7 +159,10 @@ def merge_with_request(
         if key not in result:
             continue
         profile_value = result[key]
-        if isinstance(profile_value, bool):
+        if key == "audio_speed":
+            # A reading speed is a comfort setting, not a requirement: the student's choice wins.
+            result[key] = client_value
+        elif isinstance(profile_value, bool):
             # Client can only turn ON, not turn off a profile-required flag
             result[key] = profile_value or client_value
         elif isinstance(profile_value, float):

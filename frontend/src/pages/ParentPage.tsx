@@ -76,7 +76,6 @@ export function ParentPage() {
   return (
     <>
       <form onSubmit={onSubmit} className="panel">
-        <h2>{t("parent.title")}</h2>
         <p className="muted">{t("parent.note")}</p>
         {students?.length === 0 && (
           <p className="callout callout-warning">{t("parent.no_students")}</p>

@@ -107,8 +107,7 @@ class RenderingPreferences(BaseModel):
     karaoke_mode: bool = False          # highlight word as audio plays
 
     def to_access_prefs_dict(self) -> dict:
-        """Converts to a dict matching AccessibilityPreferences fields
-        (subsetting — audio fields are not in AccessibilityPreferences yet)."""
+        """Converts to a dict matching AccessibilityPreferences fields."""
         return {
             "simplified_language": self.simplified_language,
             "short_segments": self.short_segments,
@@ -117,6 +116,9 @@ class RenderingPreferences(BaseModel):
             "high_contrast": self.high_contrast,
             "color_vision": self.color_vision,
             "text_scale": self.text_scale,
+            "audio_enabled": self.audio_enabled,
+            "audio_speed": self.audio_speed,
+            "karaoke_mode": self.karaoke_mode,
         }
 
     def declared_needs(self) -> list[str]:
