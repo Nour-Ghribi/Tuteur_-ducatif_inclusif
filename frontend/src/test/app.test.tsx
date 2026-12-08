@@ -65,7 +65,7 @@ describe("application shell", () => {
   });
 
   const signedInStudent = (extra: Record<string, unknown> = {}) =>
-    fetchMock.mockImplementation(server({ "GET /auth/me": STUDENT, "GET /profile": PROFILE, ...extra }));
+    fetchMock.mockImplementation(server({ "GET /auth/me": STUDENT, "GET /profile": PROFILE, "GET /me/invitations": [], ...extra }));
 
   it("shows the sign-in page to visitors, with one h1, a skip link and no axe violations", async () => {
     fetchMock.mockImplementation(server({ "GET /auth/me": () => apiError(401) }));
@@ -95,6 +95,7 @@ describe("application shell", () => {
     expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual([
       "Apprendre",
       "Historique",
+      "Mes classes",
       "Progression",
     ]);
     expect(screen.getByText("Léa")).toBeInTheDocument(); // the signed-in user's card
@@ -394,6 +395,50 @@ describe("application shell", () => {
     expect(await screen.findByText("La classe « 5e A — Sciences » a été supprimée.")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { level: 2, name: "5e B" })).toBeInTheDocument();
     expect(screen.getByText("Léa")).toBeInTheDocument();
+  });
+
+  it("shows a signed-in student the invitations sent to their email, and joins the class", async () => {
+    const user = userEvent.setup();
+    let pending = [
+      {
+        id: "inv-1",
+        class_name: "5e A",
+        teacher_name: "Mme Prof",
+        created_at: "2026-12-01T10:00:00Z",
+        expires_at: "2026-12-08T10:00:00Z",
+      },
+    ];
+    let joined: unknown[] = [];
+    signedInStudent({
+      "GET /me/invitations": () => json(pending),
+      "POST /me/invitations/inv-1/accept": () => {
+        pending = [];
+        joined = [{ ...CLASS, student_count: 1 }];
+        return json(joined[0]);
+      },
+      "GET /classes": () => json(joined),
+    });
+    render(<App />);
+
+    // visible right away on the learning page, and counted in the navigation
+    expect(await screen.findByText("Mme Prof t'invite à rejoindre la classe « 5e A ».")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Mes classes.*1 invitation/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^Rejoindre la classe\s*:\s*5e A$/ }));
+    expect(await screen.findByText("Tu as rejoint la classe « 5e A ».")).toBeInTheDocument();
+    expect(screen.queryByText(/t'invite à rejoindre/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mes classes" })).toBeInTheDocument(); // no badge left
+
+    await user.click(screen.getByRole("button", { name: "Mes classes" }));
+    expect(await screen.findByText("Enseignant·e : Mme Prof")).toBeInTheDocument();
+  });
+
+  it("tells a student without a class which address to give their teacher", async () => {
+    const user = userEvent.setup();
+    signedInStudent({ "GET /classes": [] });
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Mes classes" }));
+    expect(await screen.findByText("Ton adresse : lea@example.org")).toBeInTheDocument();
   });
 
   it("requests the class report for one of the teacher's classes and a period only", async () => {

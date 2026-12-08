@@ -46,6 +46,7 @@ from .schemas import (
     InvitationCreated,
     InvitationOut,
     InvitationPreview,
+    PendingInvitationOut,
     LoginRequest,
     RegisterRequest,
     StudentOut,
@@ -179,6 +180,22 @@ def create_accounts_router(
     )
     def revoke_invitation(class_id: Id, invitation_id: Id, principal: CurrentPrincipal) -> None:
         accounts.revoke_invitation(principal, class_id, invitation_id)
+
+    @router.get("/me/invitations", response_model=list[PendingInvitationOut], tags=["classes"])
+    def my_invitations(principal: CurrentPrincipal) -> list[PendingInvitationOut]:
+        return accounts.my_invitations(principal)
+
+    @router.post("/me/invitations/{invitation_id}/accept", response_model=ClassOut, tags=["classes"])
+    def accept_my_invitation(invitation_id: Id, principal: CurrentPrincipal) -> ClassOut:
+        return accounts.accept_my_invitation(principal, invitation_id)
+
+    @router.delete(
+        "/me/invitations/{invitation_id}",
+        status_code=status.HTTP_204_NO_CONTENT,
+        tags=["classes"],
+    )
+    def decline_my_invitation(invitation_id: Id, principal: CurrentPrincipal) -> None:
+        accounts.decline_my_invitation(principal, invitation_id)
 
     @router.get("/invitations/{token}", response_model=InvitationPreview, tags=["classes"])
     def preview_invitation(token: Annotated[Token, Path()]) -> InvitationPreview:

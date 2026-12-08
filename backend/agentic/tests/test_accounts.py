@@ -343,6 +343,62 @@ def test_class_changes_are_limited_to_the_teachers_own_classes(teacher_with_clas
     assert student.delete(class_path).status_code in (403, 404)
 
 
+def test_a_signed_in_student_sees_and_accepts_an_invitation_without_the_link(
+    teacher_with_class, make_app
+):
+    teacher, school_class = teacher_with_class
+    student = make_app()
+    register(student, "lea@example.org")
+    assert student.get("/api/v1/me/invitations").json() == []
+    teacher.post(
+        f"/api/v1/classes/{school_class['id']}/invitations", json={"email": "LEA@example.org"}
+    )
+
+    inbox = student.get("/api/v1/me/invitations").json()
+    assert [(i["class_name"], i["teacher_name"]) for i in inbox] == [("5e A", "Mme Prof")]
+    assert "token" not in inbox[0] and "email" not in inbox[0]
+
+    joined = student.post(f"/api/v1/me/invitations/{inbox[0]['id']}/accept")
+    assert joined.status_code == 200 and joined.json()["name"] == "5e A"
+    assert student.get("/api/v1/me/invitations").json() == []
+    assert [c["name"] for c in student.get("/api/v1/classes").json()] == ["5e A"]
+    statuses = teacher.get(f"/api/v1/classes/{school_class['id']}/invitations").json()
+    assert [i["status"] for i in statuses] == ["accepted"]
+
+
+def test_a_student_declines_an_invitation(teacher_with_class, make_app):
+    teacher, school_class = teacher_with_class
+    student = make_app()
+    register(student, "lea@example.org")
+    teacher.post(
+        f"/api/v1/classes/{school_class['id']}/invitations", json={"email": "lea@example.org"}
+    )
+    invitation_id = student.get("/api/v1/me/invitations").json()[0]["id"]
+    assert student.delete(f"/api/v1/me/invitations/{invitation_id}").status_code == 204
+    assert student.get("/api/v1/me/invitations").json() == []
+    assert student.get("/api/v1/classes").json() == []
+    assert teacher.get(f"/api/v1/classes/{school_class['id']}/invitations").json() == []
+
+
+def test_only_the_invited_student_sees_or_uses_an_invitation(teacher_with_class, make_app):
+    teacher, school_class = teacher_with_class
+    teacher.post(
+        f"/api/v1/classes/{school_class['id']}/invitations", json={"email": "lea@example.org"}
+    )
+    lea = make_app()
+    register(lea, "lea@example.org")
+    invitation_id = lea.get("/api/v1/me/invitations").json()[0]["id"]
+
+    other = make_app()
+    register(other, "max@example.org")
+    assert other.get("/api/v1/me/invitations").json() == []
+    assert other.post(f"/api/v1/me/invitations/{invitation_id}/accept").status_code == 404
+    assert other.delete(f"/api/v1/me/invitations/{invitation_id}").status_code == 404
+    # teachers have no inbox
+    assert teacher.get("/api/v1/me/invitations").status_code == 403
+    assert lea.get("/api/v1/me/invitations").json()[0]["id"] == invitation_id
+
+
 def test_students_cannot_create_classes_or_invite(client):
     register(client, "oscar@example.org")
     assert client.post("/api/v1/classes", json={"name": "hack"}).status_code == 403

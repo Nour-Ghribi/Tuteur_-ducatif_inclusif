@@ -42,6 +42,7 @@ from .schemas import (
     InvitationOut,
     InvitationPreview,
     LoginRequest,
+    PendingInvitationOut,
     MessageOut,
     RegisterRequest,
     StudentOut,
@@ -370,6 +371,73 @@ class AccountService:
                 raise Forbidden("This invitation was sent to another email address.")
             self._join(session, invitation, user)
             return self._class_out(session, invitation.school_class)
+
+    # --- the student's own invitations (no link needed) ------------------------------------------
+
+    def my_invitations(self, principal: Principal) -> list[PendingInvitationOut]:
+        """Pending invitations addressed to the student's email, for classes not joined yet."""
+        principal.require_role("student")
+        with self._db.session() as session:
+            user = session.get(User, principal.subject_ref)
+            if user is None:
+                return []
+            joined = select(ClassMember.class_id).where(ClassMember.student_id == user.id)
+            rows = session.scalars(
+                select(Invitation)
+                .where(
+                    Invitation.email == user.email,
+                    Invitation.accepted_at.is_(None),
+                    Invitation.expires_at > utc_now(),
+                    Invitation.class_id.not_in(joined),
+                )
+                .order_by(Invitation.created_at.desc())
+            ).all()
+            seen: set[str] = set()  # one entry per class, the most recent invitation
+            result = []
+            for invitation in rows:
+                if invitation.class_id in seen:
+                    continue
+                seen.add(invitation.class_id)
+                result.append(
+                    PendingInvitationOut(
+                        id=invitation.id,
+                        class_name=invitation.school_class.name,
+                        teacher_name=invitation.school_class.teacher.display_name,
+                        created_at=invitation.created_at,
+                        expires_at=invitation.expires_at,
+                    )
+                )
+            return result
+
+    def accept_my_invitation(self, principal: Principal, invitation_id: str) -> ClassOut:
+        principal.require_role("student")
+        with self._db.session() as session:
+            invitation, user = self._my_invitation(session, principal, invitation_id)
+            self._join(session, invitation, user)
+            return self._class_out(session, invitation.school_class)
+
+    def decline_my_invitation(self, principal: Principal, invitation_id: str) -> None:
+        """Declining removes the invitation: the teacher no longer sees it as pending."""
+        principal.require_role("student")
+        with self._db.session() as session:
+            invitation, _ = self._my_invitation(session, principal, invitation_id)
+            session.delete(invitation)
+
+    @staticmethod
+    def _my_invitation(
+        session: Session, principal: Principal, invitation_id: str
+    ) -> tuple[Invitation, User]:
+        user = session.get(User, principal.subject_ref)
+        invitation = session.get(Invitation, invitation_id)
+        # Same answer for "missing" and "addressed to someone else".
+        if user is None or invitation is None or invitation.email != user.email:
+            raise NotFound("Unknown invitation.")
+        status = _invitation_status(invitation)
+        if status == "accepted":
+            raise Conflict("This invitation has already been used.", code="invitation_used")
+        if status == "expired":
+            raise Conflict("This invitation has expired.", code="invitation_expired")
+        return invitation, user
 
     def _usable_invitation(self, session: Session, token: str) -> Invitation:
         invitation = session.scalar(

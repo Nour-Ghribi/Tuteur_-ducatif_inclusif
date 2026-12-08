@@ -101,6 +101,16 @@ class InvitationCreated(InvitationOut):
     token: str
 
 
+class PendingInvitationOut(StrictModel):
+    """An invitation addressed to the signed-in student, shown in their space."""
+
+    id: str
+    class_name: str
+    teacher_name: str
+    created_at: datetime
+    expires_at: datetime
+
+
 class InvitationPreview(StrictModel):
     class_name: str
     teacher_name: str

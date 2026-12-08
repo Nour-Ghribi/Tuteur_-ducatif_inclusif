@@ -4,23 +4,26 @@ import {
   History,
   LogOut,
   MessageSquareText,
+  School,
   UserRound,
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { PreferencesProvider, usePreferences } from "./a11y/PreferencesContext";
 import { ActionsContext, type Actions } from "./api/ActionsContext";
-import { api, type InvitationPreview, type User } from "./api/client";
+import { api, type InvitationPreview, type PendingInvitation, type User } from "./api/client";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { clearInviteToken, invitationError, readInviteToken } from "./auth/invitation";
 import { Brand } from "./components/Brand";
+import { InvitationInbox } from "./components/InvitationInbox";
 import { SettingsDrawer } from "./components/SettingsDrawer";
 import { SUPPORTED_LANGUAGES, type SupportedLanguage, setAppLanguage, t } from "./i18n";
 import type { MessageKey } from "./i18n";
 import { AuthPage } from "./pages/AuthPage";
 import { ClassesPage } from "./pages/ClassesPage";
 import { HistoryPage } from "./pages/HistoryPage";
+import { MyClassesPage } from "./pages/MyClassesPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
 import { ParentPage } from "./pages/ParentPage";
 import { ProgressPage } from "./pages/ProgressPage";
@@ -81,7 +84,7 @@ function TopBar({
 // ---------------------------------------------------------------------------
 // Views by role
 // ---------------------------------------------------------------------------
-type StudentView = "learn" | "history" | "progress";
+type StudentView = "learn" | "history" | "my_classes" | "progress";
 type TeacherView = "classes" | "class_report" | "student_report";
 type View = StudentView | TeacherView;
 
@@ -89,6 +92,7 @@ const VIEWS: Record<User["role"], { key: View; label: MessageKey; icon: LucideIc
   student: [
     { key: "learn", label: "nav.learn", icon: MessageSquareText },
     { key: "history", label: "nav.history", icon: History },
+    { key: "my_classes", label: "nav.my_classes", icon: School },
     { key: "progress", label: "nav.progress", icon: BarChart3 },
   ],
   teacher: [
@@ -98,10 +102,39 @@ const VIEWS: Record<User["role"], { key: View; label: MessageKey; icon: LucideIc
   ],
 };
 
+/** Invitations addressed to a signed-in student; always empty for teachers. */
+function useMyInvitations(user: User | null) {
+  const [invitations, setInvitations] = useState<PendingInvitation[]>([]);
+  const isStudent = user?.role === "student";
+  const refresh = useCallback(async () => {
+    if (!isStudent) {
+      setInvitations([]);
+      return;
+    }
+    try {
+      setInvitations(await api.myInvitations());
+    } catch {
+      // never block the app on this list: it is retried on the next refresh
+    }
+  }, [isStudent]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh, user?.id]);
+  return { invitations, refresh };
+}
+
 const skippedKey = (user: User) => `tutor.onboarding.skipped.${user.id}`;
 
 /** A student signed in with an invitation link in the address bar: offer to join the class. */
-function InvitationBanner({ token, user }: { token: string; user: User }) {
+function InvitationBanner({
+  token,
+  user,
+  onJoined,
+}: {
+  token: string;
+  user: User;
+  onJoined(): void;
+}) {
   const [preview, setPreview] = useState<InvitationPreview | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [hidden, setHidden] = useState(false);
@@ -127,6 +160,7 @@ function InvitationBanner({ token, user }: { token: string; user: User }) {
       clearInviteToken();
       setPreview(null);
       setMessage({ text: t("invite.joined", { class: joined.name }), ok: true });
+      onJoined();
     } catch (e) {
       setMessage({ text: invitationError(e), ok: false });
     }
@@ -207,10 +241,16 @@ function Workspace({
   user,
   view,
   navigate,
+  invitations,
+  refreshInvitations,
+  showInbox,
 }: {
   user: User;
   view: View;
   navigate: (view: View) => void;
+  invitations: PendingInvitation[];
+  refreshInvitations(): Promise<void>;
+  showInbox: boolean;
 }) {
   const { preferences } = usePreferences();
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -265,6 +305,9 @@ function Workspace({
   return (
     <ActionsContext.Provider value={actions}>
       <PageHeader view={view} />
+      {showInbox && view !== "my_classes" && (
+        <InvitationInbox invitations={invitations} onChanged={refreshInvitations} />
+      )}
       {view === "learn" && (
         <StudentPage
           userName={user.display_name}
@@ -284,6 +327,13 @@ function Workspace({
           }}
         />
       )}
+      {view === "my_classes" && (
+        <MyClassesPage
+          email={user.email}
+          invitations={invitations}
+          onInvitationsChanged={refreshInvitations}
+        />
+      )}
       {view === "progress" && <ProgressPage />}
       {view === "classes" && <ClassesPage />}
       {view === "class_report" && <TeacherPage />}
@@ -297,11 +347,13 @@ function Sidebar({
   current,
   onNavigate,
   onLogout,
+  pendingInvitations,
 }: {
   user: User;
   current: View;
   onNavigate(view: View): void;
   onLogout(): void;
+  pendingInvitations: number;
 }) {
   return (
     <aside className="sidebar" aria-label={t("nav.section")}>
@@ -321,6 +373,12 @@ function Sidebar({
               >
                 <Icon aria-hidden="true" size={20} />
                 {t(label)}
+                {key === "my_classes" && pendingInvitations > 0 && (
+                  <span className="nav-badge" title={t("invite.badge", { count: pendingInvitations })}>
+                    <span aria-hidden="true">{pendingInvitations}</span>
+                    <span className="sr-only"> ({t("invite.badge", { count: pendingInvitations })})</span>
+                  </span>
+                )}
               </button>
             </li>
           ))}
@@ -363,6 +421,7 @@ function Shell() {
   };
 
   const user = state.status === "authenticated" ? state.user : null;
+  const { invitations, refresh: refreshInvitations } = useMyInvitations(user);
   const views = user ? VIEWS[user.role] : [];
   const current: View | null = user
     ? views.some((v) => v.key === view)
@@ -389,12 +448,28 @@ function Shell() {
       {state.status === "anonymous" && <AuthPage inviteToken={inviteToken} topBar={topBar} />}
       {user && current && (
         <div className="app-shell">
-          <Sidebar user={user} current={current} onNavigate={setView} onLogout={() => void logout()} />
+          <Sidebar
+            user={user}
+            current={current}
+            onNavigate={setView}
+            onLogout={() => void logout()}
+            pendingInvitations={invitations.length}
+          />
           <div className="content">
             {topBar}
             <main id="main">
-              {inviteToken && <InvitationBanner token={inviteToken} user={user} />}
-              <Workspace key={user.id} user={user} view={current} navigate={setView} />
+              {inviteToken && (
+                <InvitationBanner token={inviteToken} user={user} onJoined={() => void refreshInvitations()} />
+              )}
+              <Workspace
+                key={user.id}
+                user={user}
+                view={current}
+                navigate={setView}
+                invitations={invitations}
+                refreshInvitations={refreshInvitations}
+                showInbox={!inviteToken}
+              />
             </main>
           </div>
         </div>

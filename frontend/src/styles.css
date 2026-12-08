@@ -1249,6 +1249,41 @@ input[type="search"] {
   border-radius: var(--radius-sm);
 }
 
+ul.class-grid {
+  list-style: none;
+  padding: 0;
+}
+li.class-card {
+  display: flex;
+}
+.nav-badge {
+  margin-inline-start: auto;
+  min-width: 1.4rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: #b42318; /* fixed: white text stays readable in dark mode */
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.4rem;
+  text-align: center;
+}
+:root[data-high-contrast] .nav-badge {
+  background: #000;
+  color: #fff;
+  outline: 2px solid #fff;
+}
+.invite-inbox {
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.1rem;
+  border-radius: var(--radius);
+  border: 1.5px solid var(--brand);
+  background: var(--brand-soft);
+}
+.invite-inbox .card {
+  box-shadow: none;
+}
+
 /* --- report pages, progress -------------------------------------------------------------------- */
 .form-grid {
   display: grid;

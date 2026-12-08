@@ -105,6 +105,15 @@ export interface Invitation {
   expires_at: string;
 }
 
+/** An invitation addressed to the signed-in student (shown in their space, no link needed). */
+export interface PendingInvitation {
+  id: string;
+  class_name: string;
+  teacher_name: string;
+  created_at: string;
+  expires_at: string;
+}
+
 export interface InvitationPreview {
   class_name: string;
   teacher_name: string;
@@ -188,6 +197,11 @@ export const api = {
     del(`/classes/${seg(classId)}/invitations/${seg(invitationId)}`),
   previewInvitation: async (token: string): Promise<InvitationPreview> =>
     (await get(`/invitations/${seg(token)}`)) as InvitationPreview,
+  myInvitations: async (): Promise<PendingInvitation[]> =>
+    (await get("/me/invitations")) as PendingInvitation[],
+  acceptMyInvitation: async (id: string): Promise<SchoolClass> =>
+    (await post(`/me/invitations/${seg(id)}/accept`)) as SchoolClass,
+  declineMyInvitation: (id: string): Promise<void> => del(`/me/invitations/${seg(id)}`),
   acceptInvitation: async (token: string): Promise<SchoolClass> =>
     (await post(`/invitations/${seg(token)}/accept`)) as SchoolClass,
 
