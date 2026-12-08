@@ -51,6 +51,7 @@ class PresentationFormat(StrEnum):
     STEPS = "steps"
     COMPARISON = "comparison"
     VISUAL_SUMMARY = "visual_summary"
+    VIDEO_LESSON = "video_lesson"
 
 
 class Difficulty(StrEnum):

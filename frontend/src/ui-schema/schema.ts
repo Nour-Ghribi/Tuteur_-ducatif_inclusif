@@ -175,6 +175,24 @@ export const VideoBlock = z.object({
   topic: text(200),
 });
 
+// --- explanatory video: illustrated scenes (diffusion) narrated with karaoke (speech) ---
+export const VideoSceneView = z.object({
+  heading: text(80),
+  narration: text(700),
+  image_asset_id: id.nullish(),
+  alt_text: text(300),
+  audio_asset_id: id.nullish(),
+  duration_ms: z.number().int().min(0).default(0),
+  word_timestamps: z.array(WordTimestampView).max(400).default([]),
+});
+export const VideoLessonBlock = z.object({
+  type: z.literal("video_lesson"),
+  title: text(120),
+  scenes: z.array(VideoSceneView).min(1).max(8),
+  language: text(10).nullish(),
+  credit: text(200).nullish(),
+});
+
 export const UIBlock = z.discriminatedUnion("type", [
   HeadingBlock,
   TextBlock,
@@ -197,6 +215,7 @@ export const UIBlock = z.discriminatedUnion("type", [
   EngagementBlock,
   AudioBlock,
   VideoBlock,
+  VideoLessonBlock,
   FallbackBlock,
 ]);
 export type UIBlock = z.infer<typeof UIBlock>;

@@ -23,6 +23,7 @@ class GenerationTask(StrEnum):
     STEPS = "steps"
     COMPARISON = "comparison"
     VISUAL_SUMMARY = "visual_summary"
+    VIDEO_LESSON = "video_lesson"
     REMEDIATION = "remediation"
     REPORT_SUMMARY = "report_summary"
 
@@ -190,6 +191,26 @@ class VisualSummaryContent(ContractModel):
     alt_text: bounded(300)
 
 
+class VideoScene(ContractModel):
+    heading: bounded(80)  # shown over the scene
+    narration: bounded(700)  # read aloud, and shown as karaoke subtitles
+    image_prompt: bounded(600)  # English, for the text-to-image diffusion model
+    alt_text: bounded(300)
+
+
+class VideoLessonContent(ContractModel):
+    """An explanatory video: a few scenes, each an illustration with a narration.
+
+    The diffusion service paints each ``image_prompt``; the speech service reads each narration
+    and times its words, so the player shows karaoke subtitles. Like the visual summary, no text
+    is ever drawn by the diffusion model.
+    """
+
+    kind: Literal["video_lesson"] = "video_lesson"
+    title: bounded(120)
+    scenes: list[VideoScene] = Field(min_length=2, max_length=6)
+
+
 class RemediationContent(ContractModel):
     """Targeted re-explanation plus one exercise. ``diagnostic`` is a hypothesis, never a fact."""
 
@@ -214,6 +235,7 @@ EducationalContent = Annotated[
     | StepsContent
     | ComparisonContent
     | VisualSummaryContent
+    | VideoLessonContent
     | RemediationContent
     | ReportSummaryContent,
     Field(discriminator="kind"),

@@ -643,6 +643,111 @@ class TutorNodes:
             return {"warnings": [*warnings, "visual_generation_failed"]}
         return {"visual_block": block, "warnings": warnings} if block else {"warnings": warnings}
 
+    # --- explanatory video (diffusion + speech) ------------------------------------------------
+
+    async def generate_lesson(self, state: TutorState) -> Update:
+        """Turns a generated video lesson into scenes the browser plays in order.
+
+        Each scene gets its illustration from the diffusion service and its narration, timed word
+        by word, from the speech service; both run concurrently for all scenes (each service
+        queues its own GPU work). A scene whose media failed keeps its text, and the transcript
+        planned by plan_ui stays under the player.
+        """
+        from ..schemas.content import VideoLessonContent
+
+        generation = state.get("generation")
+        if generation is None or has_fatal_error(state):
+            return {}
+        content = generation.content
+        if not isinstance(content, VideoLessonContent):
+            return {}
+        assets = self._deps.adapters.assets
+        if assets is None:
+            return {"warnings": ["video_generation_failed"]}
+        language = _language(state)
+        speed = getattr(_preferences(state), "audio_speed", 1.0) or 1.0
+        results = await asyncio.gather(
+            *(self._lesson_scene(scene, language, speed) for scene in content.scenes)
+        )
+        scenes = [scene for scene, _, _ in results]
+        warnings = []
+        if self._adapters.image_generator is not None and any(not ok for _, ok, _ in results):
+            warnings.append("illustration_unavailable")
+        if self._deps.tts is None or any(not ok for _, _, ok in results):
+            warnings.append("narration_unavailable")
+        credit = (
+            "Illustrations : IA, à vérifier avec ton cours"
+            if any(s.image_asset_id for s in scenes)
+            else None
+        )
+        block = ui.VideoLessonBlock(
+            title=content.title, scenes=scenes, language=language, credit=credit
+        )
+        return {"lesson_block": block, "warnings": warnings}
+
+    async def _lesson_scene(self, scene, language: str, speed: float):
+        """One scene's media; returns (view, illustration ok, narration ok)."""
+        image_id, image_ok = None, True
+        audio_id, duration_ms, words, audio_ok = None, 0, [], True
+        assets = self._deps.adapters.assets
+        lessons_dir = self._deps.settings.images_dir / "lessons"
+
+        async def paint():
+            nonlocal image_id, image_ok
+            generator = self._adapters.image_generator
+            if generator is None:
+                return
+            seed = int.from_bytes(hashlib.sha256(scene.image_prompt.encode()).digest()[:4], "big")
+            try:
+                illustration = await generator.illustrate(scene.image_prompt, seed=seed)
+            except AdapterError:
+                image_ok = False
+                return
+            from ..visual import save
+
+            path = await asyncio.to_thread(save, illustration.png, lessons_dir)
+            image_id = assets.register(path).asset_id
+
+        async def narrate():
+            nonlocal audio_id, duration_ms, words, audio_ok
+            if self._deps.tts is None:
+                return
+            try:
+                result = await asyncio.to_thread(
+                    self._deps.tts.synthesize,
+                    scene.narration,
+                    speed=speed,
+                    karaoke=True,
+                    language=language,
+                )
+            except Exception:
+                log.warning("scene narration failed", exc_info=True)
+                audio_ok = False
+                return
+            suffix = ".wav" if result.mime_type == "audio/wav" else ".mp3"
+            digest = hashlib.sha256(result.audio_bytes).hexdigest()[:20]
+            path = lessons_dir / f"narration-{digest}{suffix}"
+            lessons_dir.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(result.audio_bytes)
+            audio_id = assets.register(path).asset_id
+            duration_ms = result.duration_ms
+            words = [
+                ui.WordTimestampView(word=w.word[:100], start_ms=w.start_ms, end_ms=w.end_ms)
+                for w in result.word_timestamps[:400]
+            ]
+
+        await asyncio.gather(paint(), narrate())
+        view = ui.VideoSceneView(
+            heading=scene.heading,
+            narration=scene.narration,
+            image_asset_id=image_id,
+            alt_text=scene.alt_text,
+            audio_asset_id=audio_id,
+            duration_ms=duration_ms,
+            word_timestamps=words,
+        )
+        return view, image_ok, audio_ok
+
     def _render_visual(self, content, illustration: bytes | None, language: str, credit):
         from ..visual import compose, save
 
@@ -684,6 +789,9 @@ class TutorNodes:
         ui_blocks = state.get("ui_blocks") or []
         if not ui_blocks or state.get("fallback_used"):
             return {}
+        generation = state.get("generation")
+        if generation is not None and generation.content.kind == "video_lesson":
+            return {}  # its scenes are narrated already
 
         # Extract plain text from UI blocks
         from ..audio import extract_text_for_tts
@@ -892,7 +1000,9 @@ class TutorNodes:
         }
         blocks = state.get("ui_blocks") or [ui.FallbackBlock(reason_code="internal_error")]
         if not fallback_used:  # media made in parallel after plan_ui go first
-            media = [state.get(k) for k in ("visual_block", "video_block", "audio_block")]
+            media = [
+                state.get(k) for k in ("lesson_block", "visual_block", "video_block", "audio_block")
+            ]
             blocks = [*(m for m in media if m is not None), *blocks]
         try:
             # Full re-validation from plain data: nothing unvalidated reaches the client.

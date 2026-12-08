@@ -1500,6 +1500,142 @@
       "title": "VideoBlock",
       "type": "object"
     },
+    "VideoLessonBlock": {
+      "additionalProperties": false,
+      "description": "Explanatory video played in the browser: scenes in order, karaoke subtitles in real text.",
+      "properties": {
+        "type": {
+          "const": "video_lesson",
+          "default": "video_lesson",
+          "title": "Type",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "scenes": {
+          "items": {
+            "$ref": "#/$defs/VideoSceneView"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "Scenes",
+          "type": "array"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "maxLength": 10,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        },
+        "credit": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Credit"
+        }
+      },
+      "required": [
+        "title",
+        "scenes"
+      ],
+      "title": "VideoLessonBlock",
+      "type": "object"
+    },
+    "VideoSceneView": {
+      "additionalProperties": false,
+      "description": "One scene: an illustration (diffusion) and its narration (speech, timed word by word).\n\nEither media may be missing when its service is down: the scene then shows its text, and the\nplayer waits for the student instead of the narration.",
+      "properties": {
+        "heading": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Heading",
+          "type": "string"
+        },
+        "narration": {
+          "maxLength": 700,
+          "minLength": 1,
+          "title": "Narration",
+          "type": "string"
+        },
+        "image_asset_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image Asset Id"
+        },
+        "alt_text": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Alt Text",
+          "type": "string"
+        },
+        "audio_asset_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Audio Asset Id"
+        },
+        "duration_ms": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "word_timestamps": {
+          "items": {
+            "$ref": "#/$defs/WordTimestampView"
+          },
+          "maxItems": 400,
+          "title": "Word Timestamps",
+          "type": "array"
+        }
+      },
+      "required": [
+        "heading",
+        "narration",
+        "alt_text"
+      ],
+      "title": "VideoSceneView",
+      "type": "object"
+    },
     "WordTimestampView": {
       "additionalProperties": false,
       "properties": {
@@ -1562,7 +1698,8 @@
             "recommendation_card": "#/$defs/RecommendationCardBlock",
             "steps": "#/$defs/StepsBlock",
             "text": "#/$defs/TextBlock",
-            "video": "#/$defs/VideoBlock"
+            "video": "#/$defs/VideoBlock",
+            "video_lesson": "#/$defs/VideoLessonBlock"
           },
           "propertyName": "type"
         },
@@ -1629,6 +1766,9 @@
           },
           {
             "$ref": "#/$defs/VideoBlock"
+          },
+          {
+            "$ref": "#/$defs/VideoLessonBlock"
           },
           {
             "$ref": "#/$defs/FallbackBlock"

@@ -14,6 +14,7 @@ import { FallbackView, ImageFigure, UnknownBlock } from "../components/Media";
 import { AudioPlayer } from "../components/AudioPlayer";
 import { BadgeShelf, BadgeToast } from "../components/BadgeShelf";
 import { EngagementRadar } from "../components/EngagementRadar";
+import { VideoLesson } from "../components/VideoLesson";
 import { VideoPlayer } from "../components/VideoPlayer";
 import type { ParsedUI, UIBlock, UIMeta } from "../ui-schema/schema";
 
@@ -59,6 +60,8 @@ export function BlockView({ block }: { block: UIBlock }) {
       return <AudioPlayer block={block} />;
     case "video":
       return <VideoPlayer block={block} />;
+    case "video_lesson":
+      return <VideoLesson block={block} />;
     case "badge_shelf":
       return <BadgeShelf block={block} />;
     case "badge_toast":

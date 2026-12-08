@@ -299,6 +299,32 @@ class VideoBlock(StrictModel):
     topic: bounded(200)
 
 
+class VideoSceneView(StrictModel):
+    """One scene: an illustration (diffusion) and its narration (speech, timed word by word).
+
+    Either media may be missing when its service is down: the scene then shows its text, and the
+    player waits for the student instead of the narration.
+    """
+
+    heading: bounded(80)
+    narration: bounded(700)
+    image_asset_id: Identifier | None = None
+    alt_text: bounded(300)
+    audio_asset_id: Identifier | None = None
+    duration_ms: int = Field(0, ge=0)
+    word_timestamps: list[WordTimestampView] = Field(default_factory=list, max_length=400)
+
+
+class VideoLessonBlock(StrictModel):
+    """Explanatory video played in the browser: scenes in order, karaoke subtitles in real text."""
+
+    type: Literal["video_lesson"] = "video_lesson"
+    title: bounded(120)
+    scenes: list[VideoSceneView] = Field(min_length=1, max_length=8)
+    language: bounded(10) | None = None
+    credit: bounded(200) | None = None
+
+
 UIBlock = Annotated[
     HeadingBlock
     | TextBlock
@@ -321,6 +347,7 @@ UIBlock = Annotated[
     | EngagementBlock
     | AudioBlock
     | VideoBlock
+    | VideoLessonBlock
     | FallbackBlock,
     Field(discriminator="type"),
 ]
@@ -348,6 +375,7 @@ ALLOWED_BLOCK_TYPES: frozenset[str] = frozenset(
         "engagement",
         "audio",
         "video",
+        "video_lesson",
         "fallback",
     }
 )

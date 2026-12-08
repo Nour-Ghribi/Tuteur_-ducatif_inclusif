@@ -314,6 +314,22 @@ def build_mock_content(request: GenerationRequest) -> dict:
             ),
             "alt_text": _clip(f"[simulated] {topic}", 300),
         }
+    if task is GenerationTask.VIDEO_LESSON:
+        return {
+            "kind": "video_lesson",
+            "title": _clip(topic, 120),
+            "scenes": [
+                {
+                    "heading": _clip(f"{labels['notion']} {i + 1}", 80),
+                    "narration": _clip(pick(i), 700),
+                    "image_prompt": _clip(
+                        f"clean flat educational illustration about {topic}, scene {i + 1}", 600
+                    ),
+                    "alt_text": _clip(f"[simulated] {topic} {i + 1}", 300),
+                }
+                for i in range(min(4, max(2, len(sentences))))
+            ],
+        }
     if task is GenerationTask.REMEDIATION:
         return {
             "kind": "remediation",

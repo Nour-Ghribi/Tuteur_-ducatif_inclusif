@@ -21,6 +21,7 @@ from ..schemas.content import (
     RemediationContent,
     ReportSummaryContent,
     StepsContent,
+    VideoLessonContent,
     VisualSummaryContent,
 )
 from ..state import AnswerEvaluation, RecommendationOutcome
@@ -88,6 +89,14 @@ def content_blocks(content: EducationalContent, evidence: str = "single") -> lis
                     ui.MapEdgeView(source=e.source, target=e.target, label=e.label)
                     for e in content.edges
                 ],
+            )
+        ]
+    if isinstance(content, VideoLessonContent):
+        # the transcript: the video's text alternative, and the lesson when media are unavailable
+        return [
+            ui.StepsBlock(
+                title=content.title,
+                steps=[ui.StepView(title=s.heading, detail=s.narration) for s in content.scenes],
             )
         ]
     if isinstance(content, VisualSummaryContent):

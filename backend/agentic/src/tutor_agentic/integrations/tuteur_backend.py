@@ -71,6 +71,7 @@ FORMAT_TASKS = (
     GenerationTask.COMPARISON,
     GenerationTask.CONCEPT_CARDS,
     GenerationTask.VISUAL_SUMMARY,
+    GenerationTask.VIDEO_LESSON,
 )
 
 

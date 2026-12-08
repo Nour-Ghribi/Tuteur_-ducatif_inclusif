@@ -1,8 +1,7 @@
 # Service de diffusion — contenus éducatifs multimodaux
 
 Microservice qui génère des **illustrations par un modèle de diffusion latente** (texte → image).
-Le tuteur l'appelle pour le format **« Image résumée »**. Ce service pourra aussi illustrer les
-scènes des vidéos explicatives.
+Le tuteur l'appelle pour deux formats : **« Image résumée »** et **« Vidéo explicative »**.
 
 Il est séparé de l'API parce qu'il a besoin d'un GPU et de PyTorch : l'API reste légère et
 fonctionne sans lui.
@@ -32,6 +31,45 @@ Deux choix de conception :
 - **Accessibilité.** Les idées clés figurent aussi en texte sur la page : lecteurs d'écran,
   traduction et arabe (que Pillow ne sait pas mettre en forme) en profitent. L'image a un texte
   alternatif et une description longue.
+
+## Le format « Vidéo explicative »
+
+```
+élève : « fais-moi une vidéo sur le chapitre 1 »  (ou bouton « Vidéo explicative »)
+   ▼
+LLM (Gemini), à partir des passages du cours : titre + 3 à 5 scènes
+   (heading, narration, image_prompt en anglais, alt_text)
+   ▼
+generate_lesson, pour toutes les scènes en parallèle :
+   ├─ service de diffusion (SD-Turbo) ─► illustration de la scène
+   └─ service de parole (Kokoro + Whisper, backend/speech) ─► narration + temps de chaque mot
+   ▼
+bloc video_lesson : le navigateur enchaîne les scènes (illustration, titre, sous-titres karaoké)
+puis la transcription complète, en texte, sous le lecteur
+```
+
+La vidéo n'est pas un fichier MP4 : le navigateur joue les scènes l'une après l'autre. Les
+sous-titres sont donc du vrai texte, que l'élève peut agrandir, que le lecteur d'écran lit et qui
+suit la voix mot à mot. On peut mettre en pause, revenir à une scène ou cliquer un mot pour le
+réentendre. Il n'y a ni encodage vidéo ni ffmpeg. Si un service manque, la scène garde son texte
+et la transcription reste sous le lecteur.
+
+Sur l'exemple du manuel de SVT (chapitre « fonction reproductrice »), avec une RTX 3050 : 3 scènes
+d'environ 15 s, prêtes en environ 30 s, dont la plus grande partie pour l'écriture du script par
+le LLM.
+
+### Ce qu'on demande au modèle de dessiner
+
+SD-Turbo tourne **sans guidage** : le `negative_prompt` n'a donc aucun effet. Pire, une négation
+dans le prompt (« no text ») fait apparaître ce qu'elle nomme. Le client du tuteur
+(`safe_prompt`) contrôle donc le prompt lui-même, pour toutes les illustrations :
+
+- il retire les mots qui font dessiner du texte (*diagram*, *schematic*, *infographic*,
+  *labeled*, *chart*…) ;
+- dès qu'une personne est mentionnée, il ajoute « adultes, habillés (manches et pantalons
+  longs) ». Les cours de puberté ou de reproduction sont illustrés par des organes, des cellules
+  ou des symboles, jamais par des corps dénudés. Les prompts du LLM le demandent aussi ;
+- le style est formulé positivement (*minimalist*, *plain white background*).
 
 ## Comment le modèle produit une image
 

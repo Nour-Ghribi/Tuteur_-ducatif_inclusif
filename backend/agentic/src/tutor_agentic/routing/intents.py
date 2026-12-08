@@ -18,6 +18,7 @@ class Intent(StrEnum):
     STEPS = "steps"
     COMPARISON = "comparison"
     VISUAL_SUMMARY = "visual_summary"
+    VIDEO_LESSON = "video_lesson"
     NEW_EXERCISE = "new_exercise"
 
 
@@ -30,6 +31,7 @@ FORMAT_TO_INTENT: dict[PresentationFormat, Intent] = {
     PresentationFormat.STEPS: Intent.STEPS,
     PresentationFormat.COMPARISON: Intent.COMPARISON,
     PresentationFormat.VISUAL_SUMMARY: Intent.VISUAL_SUMMARY,
+    PresentationFormat.VIDEO_LESSON: Intent.VIDEO_LESSON,
 }
 
 INTENT_TO_TASK: dict[Intent, GenerationTask] = {
@@ -41,6 +43,7 @@ INTENT_TO_TASK: dict[Intent, GenerationTask] = {
     Intent.STEPS: GenerationTask.STEPS,
     Intent.COMPARISON: GenerationTask.COMPARISON,
     Intent.VISUAL_SUMMARY: GenerationTask.VISUAL_SUMMARY,
+    Intent.VIDEO_LESSON: GenerationTask.VIDEO_LESSON,
     Intent.NEW_EXERCISE: GenerationTask.QUIZ,
 }
 

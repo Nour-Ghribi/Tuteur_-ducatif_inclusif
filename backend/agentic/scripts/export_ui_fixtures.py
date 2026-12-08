@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
+import tempfile
 from datetime import date
 from pathlib import Path
 
@@ -43,6 +44,50 @@ TEACHER = Principal(
     class_ids=frozenset({"class-demo-a"}),
     auth_mode="dev_stub",
 )
+
+
+class FixtureIllustrator:
+    """Stands in for the diffusion service: a plain PNG, no GPU."""
+
+    async def illustrate(self, prompt: str, *, seed: int | None = None):
+        import io
+
+        from PIL import Image
+
+        from tutor_agentic.integrations.diffusion import Illustration
+
+        buffer = io.BytesIO()
+        Image.new("RGB", (64, 64), (40, 140, 80)).save(buffer, format="PNG")
+        return Illustration(png=buffer.getvalue(), model="fixture", seed=seed or 0, steps=1, elapsed_ms=1)
+
+
+class FixtureSpeech:
+    """Stands in for the speech service: silent bytes, one word every 300 ms."""
+
+    def synthesize(self, text, speed=None, karaoke=False, language=None):
+        from tutor_agentic.audio import TTSResult, WordTimestamp
+
+        words = text.split()[:400]
+        return TTSResult(
+            audio_bytes=b"ID3fixture",
+            duration_ms=300 * len(words),
+            word_timestamps=[WordTimestamp(w, 300 * i, 300 * i + 280) for i, w in enumerate(words)]
+            if karaoke
+            else [],
+            mime_type="audio/mpeg",
+        )
+
+
+def media_service(images_dir: Path) -> TutorService:
+    from tutor_agentic.assets import AssetRegistry
+
+    settings = Settings(_env_file=None, environment="test", images_dir=images_dir)
+    adapters = TutorService.from_settings(settings, Telemetry(NoopSink()))._adapters
+    adapters.assets = adapters.assets or AssetRegistry()
+    adapters.image_generator = FixtureIllustrator()
+    return TutorService(
+        settings=settings, adapters=adapters, telemetry=Telemetry(NoopSink()), tts=FixtureSpeech()
+    )
 
 
 class ImageRetrieval(MockRetrievalAdapter):
@@ -109,6 +154,15 @@ async def build() -> dict[str, object]:
         telemetry=with_images._adapters.retrieval._telemetry,
     )
     out["explanation_with_image"] = await with_images.create_experience(STUDENT, ask("Explique"))
+
+    with tempfile.TemporaryDirectory() as media_dir:
+        media = media_service(Path(media_dir))
+        out["video_lesson"] = await media.create_experience(
+            STUDENT, ask("Fais-moi une vidéo", PresentationFormat.VIDEO_LESSON)
+        )
+        out["explanation_with_audio"] = await media.create_experience(
+            STUDENT, ask("Explique", audio_enabled=True, karaoke_mode=True)
+        )
 
     broken = new_service()
     broken._adapters.generation = MockContentGenerationAdapter(

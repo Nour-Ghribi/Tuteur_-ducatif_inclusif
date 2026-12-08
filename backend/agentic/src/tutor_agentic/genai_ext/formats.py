@@ -19,6 +19,7 @@ from ..schemas.content import (
     GenerationTask,
     ReportSummaryContent,
     StepsContent,
+    VideoLessonContent,
     VisualSummaryContent,
 )
 from .loader import load_ext_prompt
@@ -29,6 +30,7 @@ TASK_SCHEMA: dict[GenerationTask, tuple[str, type[BaseModel]]] = {
     GenerationTask.COMPARISON: ("comparison", ComparisonContent),
     GenerationTask.CONCEPT_CARDS: ("concept_cards", ConceptCardsContent),
     GenerationTask.VISUAL_SUMMARY: ("visual_summary", VisualSummaryContent),
+    GenerationTask.VIDEO_LESSON: ("video_lesson", VideoLessonContent),
 }
 
 

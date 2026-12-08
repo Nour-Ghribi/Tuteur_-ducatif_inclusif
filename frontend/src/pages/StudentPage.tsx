@@ -35,6 +35,7 @@ const FORMATS = [
   "steps",
   "comparison",
   "visual_summary",
+  "video_lesson",
 ] as const;
 const DEFAULT_COURSE = "demo-bio-101";
 

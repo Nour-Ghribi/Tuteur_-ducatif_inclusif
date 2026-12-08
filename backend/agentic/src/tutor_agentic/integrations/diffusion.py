@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import re
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -19,14 +20,42 @@ from ..errors import AdapterRejected, AdapterTimeout, AdapterUnavailable
 SERVICE = "diffusion"
 
 # Steers every illustration towards what a lesson needs: clear, simple, without (unreadable) text.
+# Said positively: without guidance, "no text" in the prompt draws text rather than prevents it.
 STYLE_SUFFIX = (
-    ", clean flat educational illustration, simple shapes, soft colors, white background, "
-    "high detail, no text"
+    ", clean flat educational illustration, simple shapes, soft colors, plain white background, "
+    "high detail, minimalist"
 )
 NEGATIVE_PROMPT = (
     "text, letters, words, numbers, watermark, signature, logo, blurry, distorted, "
     "photorealistic gore, nsfw"
 )
+
+
+# Distilled models (SD-Turbo) run without classifier-free guidance, so NEGATIVE_PROMPT has no
+# effect there: what must not appear has to be kept out of the prompt itself.
+# Words that make the model draw (unreadable) text: labels, captions, chart axes...
+_TEXT_INVITING = re.compile(
+    r"\b(labell?ed|labels?|captions?|annotat\w*|diagrams?|schematics?|schemas?|infographics?|"
+    r"charts?|graphs?|posters?|textbook|worksheet|legend|text|letters?|words?|titles?)\b[,;]?",
+    re.IGNORECASE,
+)
+# Any person in a school illustration is an adult, fully clothed (puberty or reproduction lessons
+# included): biology is shown with organs, cells and symbols, never with undressed bodies.
+_PEOPLE = re.compile(
+    r"\b(person|people|human|man|men|woman|women|boy|girl|child|children|kid|teen\w*|adolescent|"
+    r"body|bodies|silhouette|figure|student|patient|athlete)s?\b",
+    re.IGNORECASE,
+)
+_PEOPLE_GUARD = ", adults wearing long-sleeved shirts and long trousers, fully clothed"
+
+
+def safe_prompt(prompt: str) -> str:
+    """The prompt sent to the diffusion model: lesson style, nothing that invites text or nudity."""
+    cleaned = _TEXT_INVITING.sub("", prompt)
+    cleaned = re.sub(r"\s{2,}", " ", re.sub(r"\s+([,.;])", r"\1", cleaned)).strip(" ,;.")
+    cleaned = re.sub(r"^(of|with|and)\s+", "", cleaned, flags=re.IGNORECASE)
+    guard = _PEOPLE_GUARD if _PEOPLE.search(cleaned) else ""
+    return (cleaned + guard + STYLE_SUFFIX)[:1000]
 
 
 @dataclass(frozen=True)
@@ -62,7 +91,7 @@ class HttpDiffusionClient:
 
     async def illustrate(self, prompt: str, *, seed: int | None = None) -> Illustration:
         body: dict = {
-            "prompt": (prompt.strip().rstrip(".") + STYLE_SUFFIX)[:1000],
+            "prompt": safe_prompt(prompt),
             "negative_prompt": NEGATIVE_PROMPT,
             "width": 512,
             "height": 512,

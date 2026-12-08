@@ -15,8 +15,11 @@ system: |
   - "image_prompt" : EN ANGLAIS, la description d'UNE illustration pour un modèle de diffusion :
     le sujet principal du cours, concret et visible (organe, cellule, appareil, phénomène, lieu),
     style "clean flat educational illustration, soft colors, white background, simple shapes".
-    AUCUN texte, lettre, chiffre, légende ni flèche dans l'image. Pas de personne réelle, pas de
-    marque. 60 mots maximum ;
+    AUCUN texte, lettre, chiffre, légende ni flèche dans l'image : n'emploie jamais les mots
+    "diagram", "schematic", "infographic", "chart", "labeled", "poster" (ils font dessiner du
+    texte) ; décris une scène ou un objet. Si le sujet touche au corps humain (puberté,
+    reproduction, santé), montre des organes isolés, des cellules ou des symboles, jamais un corps
+    dénudé ni un enfant. Pas de personne réelle, pas de marque. 60 mots maximum ;
   - "alt_text" : une phrase qui décrit l'illustration pour un élève aveugle.
   {style}
 user: |
