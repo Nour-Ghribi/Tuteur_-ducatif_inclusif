@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -78,6 +79,15 @@ def _translate(service: str, operation: str, exc: Exception) -> AdapterError:
     if type(exc).__name__ == "APITimeoutError" or isinstance(exc, TimeoutError):
         return AdapterTimeout(service, operation, "LLM timeout")
     return AdapterUnavailable(service, operation, type(exc).__name__)
+
+
+# Passages of files without pages (.txt, .docx, .md) are shown to the model as "page 0".
+_PAGE_ZERO = re.compile(r"\s*[\[【]\s*(?:p\.?|pages?)\s*0\s*[\]】]", re.IGNORECASE)
+
+
+def _without_page_zero(text: str) -> str:
+    """Drops "[p. 0]": the passage had no page, and a student must not see a page that is not."""
+    return _PAGE_ZERO.sub("", text)
 
 
 @dataclass
@@ -225,9 +235,8 @@ class TuteurGenerationAdapter(_TuteurAdapter):
                 language=lang,
                 school_level=school_level,
             )
-            paragraphs = [p.strip() for p in answer.text.split("\n\n") if p.strip()] or [
-                answer.text.strip()
-            ]
+            text = _without_page_zero(answer.text)
+            paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()] or [text.strip()]
             content = ExplanationContent(
                 title=title, sections=[Section(body=cut(p, 4000)) for p in paragraphs[:12]]
             )
@@ -249,7 +258,7 @@ class TuteurGenerationAdapter(_TuteurAdapter):
             )
             content = RemediationContent(
                 diagnostic=cut(rem.diagnostic, 1000) if rem.diagnostic else None,
-                explanation=cut(rem.explanation, 4000),
+                explanation=cut(_without_page_zero(rem.explanation), 4000),
                 exercise=QuizContent(title=title, items=[to_quiz_item(rem.exercise, "r1")]),
             )
             pages = sorted(set(rem.exercise.source_pages))

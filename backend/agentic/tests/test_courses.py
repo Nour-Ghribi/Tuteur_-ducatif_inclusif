@@ -441,7 +441,7 @@ class _PassageLLM(FakeLLM):
 
     def chat(self, system: str, user: str) -> str:
         self.calls.append((system, user, "chat"))
-        return "La chlorophylle capte la lumière [p. 2]."
+        return "La chlorophylle capte la lumière [p. 2]. Le stroma est cité [p. 0]."
 
 
 async def test_the_module_writes_from_the_course_passages_only(adapter_kwargs):
@@ -474,4 +474,6 @@ async def test_the_module_writes_from_the_course_passages_only(adapter_kwargs):
     _, prompt, _ = llm.calls[0]
     assert "La chlorophylle capte la lumière." in prompt and "le stroma" in prompt
     assert response.pages_used == [2]
+    text = json.dumps(response.content.model_dump(), ensure_ascii=False)
+    assert "[p. 2]" in text and "[p. 0]" not in text  # pageless files show no fake page
     assert response.model_id == "fake-llm"
