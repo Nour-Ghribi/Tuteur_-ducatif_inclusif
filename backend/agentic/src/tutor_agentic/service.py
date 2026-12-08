@@ -228,6 +228,7 @@ class TutorService:
         principal.require_role("student", "teacher")
         self._conversations_check(principal, request.conversation_id)
         self._course_check(principal, request.course_id)
+        request = self._with_course_topic(request)
         student_ref = principal.subject_ref if principal.role == "student" else None
         profile = self._load_profile(student_ref)
 
@@ -445,6 +446,17 @@ class TutorService:
         """A platform course is only used by its class (students who joined, their teacher)."""
         if self._courses is not None:
             self._courses.check_course_access(principal, course_id)
+
+    def _with_course_topic(self, request: ExperienceRequest) -> ExperienceRequest:
+        """"Fais une carte mentale" on a class course: the subject is the course itself."""
+        if self._courses is None or request.topic:
+            return request
+        from .courses.text import is_generic_request
+
+        if not is_generic_request(request.message):
+            return request
+        title = self._courses.course_title(request.course_id)
+        return request.model_copy(update={"topic": title[:200]}) if title else request
 
     def _retrieval_scope(self, conversation_id: str | None):
         """Lets retrieval search the files attached to this conversation (already checked)."""

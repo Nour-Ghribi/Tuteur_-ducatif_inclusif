@@ -14,8 +14,10 @@ from fastapi.testclient import TestClient
 
 from tutor_agentic.config import Settings
 from tutor_agentic.courses.extract import ExtractionError, extract_pages
-from tutor_agentic.courses.text import bm25_rank, split_text
+from tutor_agentic.courses.text import bm25_rank, is_generic_request, query_tokens, split_text
 from tutor_agentic.dev_server import create_dev_app
+
+from .fake_tutor import FakeLLM
 
 PASSWORD = "correct horse battery staple"
 API = "/api/v1"
@@ -385,3 +387,91 @@ def test_deleting_removes_the_stored_files(setup, make_app):
     service = CourseService(Database(settings.database_url), settings)
     assert service.purge_orphan_files() == 1
     assert not (files / kept["id"]).exists()
+
+
+# --- requests without a subject, and generation from the course passages only --------------
+
+
+def test_format_words_are_not_searched_for():
+    assert query_tokens("Fais-moi une carte mentale") == []
+    assert is_generic_request("Donne-moi un quiz s'il te plaît")
+    assert query_tokens("Une carte mentale sur la méiose") == ["meiose"]
+    # "carte" asked as a format must not rank the passage about genetic maps first
+    scores = bm25_rank("Fais une carte mentale", ["La carte génétique de Morgan.", "La méiose."])
+    assert scores == [0.0, 0.0]
+
+
+def _blocks(body) -> list[dict]:
+    found: list[dict] = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            if "type" in node:
+                found.append(node)
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(body["ui"]["blocks"])
+    return found
+
+
+def test_a_request_without_a_subject_is_about_the_chosen_course(setup):
+    teacher, student, _, _, course = setup
+    upload(teacher, f"/courses/{course['id']}/documents", "notes.txt", PHOTOSYNTHESIS.encode())
+
+    answer = student.post(
+        f"{API}/tutor/experiences",
+        json={
+            "message": "Fais une carte mentale",
+            "course_id": course["id"],
+            "requested_format": "concept_map",
+        },
+    )
+    assert answer.status_code == 200, answer.text
+    text = json.dumps(_blocks(answer.json()), ensure_ascii=False)
+    assert "La photosynthèse" in text  # the course title is the subject
+    assert "Fais une carte mentale" not in text
+
+
+class _PassageLLM(FakeLLM):
+    """Records what the module sends to the model; answers citing page 2."""
+
+    def chat(self, system: str, user: str) -> str:
+        self.calls.append((system, user, "chat"))
+        return "La chlorophylle capte la lumière [p. 2]."
+
+
+async def test_the_module_writes_from_the_course_passages_only(adapter_kwargs):
+    from tutor_agentic.integrations.contracts import (
+        ContextPassage,
+        GenerationPreferences,
+        GenerationRequest,
+    )
+    from tutor_agentic.integrations.tuteur_backend import PassageStore, TuteurGenerationAdapter
+    from tutor_agentic.schemas.content import GenerationTask
+
+    pytest.importorskip("tuteur.generation")
+    from tuteur.generation import Tutor
+
+    llm = _PassageLLM()
+    # the shared Tutor has no store of its own (no chromadb): only the request's passages exist
+    adapter = TuteurGenerationAdapter(Tutor(store=PassageStore([]), llm=llm), **adapter_kwargs)
+    request = GenerationRequest(
+        task=GenerationTask.EXPLANATION,
+        topic="La photosynthèse",
+        learner_request="Explique la chlorophylle",
+        context=[
+            ContextPassage(passage_id="p1", page=2, text="La chlorophylle capte la lumière."),
+            ContextPassage(passage_id="p2", page=None, text="Notes de l'élève : le stroma."),
+        ],
+        preferences=GenerationPreferences(),
+    )
+    response = await adapter.generate(request)
+
+    _, prompt, _ = llm.calls[0]
+    assert "La chlorophylle capte la lumière." in prompt and "le stroma" in prompt
+    assert response.pages_used == [2]
+    assert response.model_id == "fake-llm"

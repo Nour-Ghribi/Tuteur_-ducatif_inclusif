@@ -1,10 +1,16 @@
 """Pipelines GenAI : question/réponse RAG, génération de quiz, reprise après échec."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from tuteur.citations import check_citations, strip_invalid_citations
 from tuteur.llm import LLM
 from tuteur.prompts import DEFAULT_CONTEXT_FORMAT, load_prompt
 from tuteur.schemas import Answer, Difficulty, Quiz, Remediation
-from tuteur.vectorstore import SearchResult, VectorStore
+
+if TYPE_CHECKING:  # chromadb n'est chargé que si le Tutor construit lui-même sa base
+    from tuteur.vectorstore import SearchResult, VectorStore
 
 
 def format_context(results: list[SearchResult], fmt: str = DEFAULT_CONTEXT_FORMAT) -> str:
@@ -18,7 +24,11 @@ def format_context(results: list[SearchResult], fmt: str = DEFAULT_CONTEXT_FORMA
 
 class Tutor:
     def __init__(self, store: VectorStore | None = None, llm: LLM | None = None):
-        self.store = store or VectorStore()
+        if store is None:
+            from tuteur.vectorstore import VectorStore
+
+            store = VectorStore()
+        self.store = store
         self.llm = llm or LLM()
 
     def ask(

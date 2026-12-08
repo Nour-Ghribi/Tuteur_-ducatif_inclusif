@@ -125,6 +125,100 @@ _STOPWORDS = frozenset(
 )
 
 
+# Words that ask for a format or an action, not for a subject: "fais une carte mentale",
+# "make me a quiz", "donne-moi des flashcards". A query is cleared of them before searching, so
+# "carte mentale" does not pull the passages about genetic maps.
+_INSTRUCTION_WORDS = frozenset(
+    [
+        "carte",
+        "cartes",
+        "mentale",
+        "mentales",
+        "mind",
+        "map",
+        "maps",
+        "quiz",
+        "quizz",
+        "qcm",
+        "questions",
+        "question",
+        "flashcard",
+        "flashcards",
+        "fiche",
+        "fiches",
+        "revision",
+        "reviser",
+        "resume",
+        "resumer",
+        "synthese",
+        "notion",
+        "notions",
+        "cle",
+        "cles",
+        "cles",
+        "concept",
+        "concepts",
+        "explication",
+        "expliquer",
+        "explique",
+        "etape",
+        "etapes",
+        "comparaison",
+        "comparer",
+        "compare",
+        "tableau",
+        "exercice",
+        "exercices",
+        "entrainement",
+        "entrainer",
+        "donne",
+        "donner",
+        "genere",
+        "generer",
+        "cree",
+        "creer",
+        "propose",
+        "proposer",
+        "veux",
+        "voudrais",
+        "aimerais",
+        "aide",
+        "aider",
+        "plait",
+        "stp",
+        "svp",
+        "simple",
+        "simplement",
+        "plus",
+        "moins",
+        "encore",
+        "autre",
+        "nouveau",
+        "nouvelle",
+        "make",
+        "give",
+        "create",
+        "generate",
+        "want",
+        "please",
+        "me",
+        "some",
+        "summary",
+        "steps",
+        "step",
+        "explain",
+        "explanation",
+        "card",
+        "cards",
+        "key",
+        "ideas",
+        "test",
+        "vrai",
+        "faux",
+    ]
+)
+
+
 def fold(text: str) -> str:
     decomposed = unicodedata.normalize("NFKD", text.lower())
     return "".join(c for c in decomposed if not unicodedata.combining(c))
@@ -132,6 +226,16 @@ def fold(text: str) -> str:
 
 def tokenize(text: str) -> list[str]:
     return [t for t in re.findall(r"[a-z0-9]+", fold(text)) if len(t) > 1 and t not in _STOPWORDS]
+
+
+def query_tokens(text: str) -> list[str]:
+    """The subject words of a learner's request (format and action words removed)."""
+    return [t for t in tokenize(text) if t not in _INSTRUCTION_WORDS]
+
+
+def is_generic_request(text: str) -> bool:
+    """True when the request names a format but no subject ("Fais une carte mentale")."""
+    return not query_tokens(text)
 
 
 def split_text(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[str]:
@@ -166,7 +270,7 @@ def split_text(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) 
 
 def bm25_rank(query: str, documents: list[str], k1: float = 1.5, b: float = 0.75) -> list[float]:
     """BM25 score of every document for ``query`` (0 when no query term occurs)."""
-    terms = set(tokenize(query))
+    terms = set(query_tokens(query))
     tokenized = [tokenize(d) for d in documents]
     if not terms or not tokenized:
         return [0.0] * len(documents)

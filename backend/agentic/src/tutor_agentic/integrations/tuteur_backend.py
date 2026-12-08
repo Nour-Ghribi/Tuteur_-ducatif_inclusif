@@ -5,14 +5,23 @@ worker thread, behind the same timeout/retry wrapper as the HTTP adapters). Noth
 reimplemented: retrieval is ``Tutor.store.search``, generation is ``Tutor.ask/quiz/remediate`` and
 the added formats reuse ``Tutor.llm.structured``. When the teammates expose an HTTP service, switch
 ``TUTOR_GENAI_BACKEND=http``; the graph does not change.
+
+Generation always works on the passages the graph retrieved (``request.context``): the course
+chosen by the student, plus the files attached to the conversation. ``Tutor.ask/quiz/remediate``
+get them through a small read-only store, so they never search outside that course. Without
+``chromadb`` (not installable everywhere), the Tutor is built with the LLM only: classes' courses
+still work, only the module's own indexed documents are unavailable.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from pydantic import ValidationError
@@ -34,6 +43,7 @@ from .base import ResilientAdapter
 from .contracts import (
     AnswerEvaluationRequest,
     AnswerEvaluationResponse,
+    ContextPassage,
     GenerationRequest,
     GenerationResponse,
     IntentClassificationRequest,
@@ -43,6 +53,16 @@ from .contracts import (
     RetrievedChunk,
 )
 from .convert import DIFFICULTY_TO_FR, cut, question_for, to_flashcard, to_quiz_item
+
+log = logging.getLogger(__name__)
+
+# Tasks for which the module searches its own store (``Tutor.ask/quiz/remediate``).
+_MODULE_RAG_TASKS = (
+    GenerationTask.QUIZ,
+    GenerationTask.FLASHCARDS,
+    GenerationTask.EXPLANATION,
+    GenerationTask.REMEDIATION,
+)
 
 FORMAT_TASKS = (
     GenerationTask.CONCEPT_MAP,
@@ -58,6 +78,41 @@ def _translate(service: str, operation: str, exc: Exception) -> AdapterError:
     if type(exc).__name__ == "APITimeoutError" or isinstance(exc, TimeoutError):
         return AdapterTimeout(service, operation, "LLM timeout")
     return AdapterUnavailable(service, operation, type(exc).__name__)
+
+
+@dataclass
+class _Hit:
+    """Same fields as ``tuteur.vectorstore.SearchResult``, which ``format_context`` reads."""
+
+    id: str
+    text: str
+    metadata: dict
+    score: float
+
+
+@dataclass
+class PassageStore:
+    """Read-only stand-in for the module's ``VectorStore``, serving already-retrieved passages.
+
+    The passages come ranked from the graph's retrieval step, so ``search`` returns them as they
+    are: the module then writes from the course material and nothing else.
+    """
+
+    passages: list[ContextPassage]
+    settings: Any = field(default_factory=lambda: SimpleNamespace(top_k=5, embedding_model="none"))
+
+    def _hits(self, k: int | None = None) -> list[_Hit]:
+        hits = [
+            _Hit(p.passage_id, p.text, {"page": p.page or 0, "source": "cours"}, 1.0)
+            for p in self.passages
+        ]
+        return hits[:k] if k else hits
+
+    def search(self, query: str, k: int | None = None, **_: Any) -> list[_Hit]:
+        return self._hits(k)
+
+    def get_pages(self, doc_id: str, pages: list[int]) -> list[_Hit]:
+        return self._hits()
 
 
 class _TuteurAdapter(ResilientAdapter):
@@ -89,6 +144,8 @@ class TuteurRetrievalAdapter(_TuteurAdapter):
         return await self._in_thread("retrieve", lambda: self._search(request))
 
     def _search(self, request: RetrievalRequest) -> RetrievalResponse:
+        if isinstance(self._tutor.store, PassageStore):  # no vector store on this machine
+            return RetrievalResponse(chunks=[], index_version="none")
         # course_id is the indexed document id (see `tuteur docs`).
         results = self._tutor.store.search(
             request.query, k=request.top_k, where={"doc_id": request.course_id}
@@ -123,7 +180,7 @@ class TuteurGenerationAdapter(_TuteurAdapter):
         return await self._in_thread("generate", lambda: self._generate(request))
 
     def _generate(self, request: GenerationRequest) -> GenerationResponse:
-        tutor, task = self._tutor, request.task
+        tutor, task = self._tutor_for(request), request.task
         level = "simplifie" if request.preferences.reading_level == "simplified" else "standard"
         difficulty = DIFFICULTY_TO_FR[request.difficulty] if request.difficulty else "moyen"
         title = cut(request.topic, 200)
@@ -209,9 +266,24 @@ class TuteurGenerationAdapter(_TuteurAdapter):
             content=content,
             prompt_version=prompt_version,
             model_id=getattr(tutor.llm, "model", None),
-            pages_used=pages,
+            pages_used=[p for p in pages if p],
             invalid_citations=invalid,
         )
+
+    def _tutor_for(self, request: GenerationRequest) -> Any:
+        """A Tutor that reads only this request's passages (same LLM client).
+
+        The added formats and report summaries already take ``request.context`` directly.
+        """
+        if not request.context or request.task not in _MODULE_RAG_TASKS:
+            return self._tutor
+        from tuteur.generation import Tutor
+
+        store = PassageStore(list(request.context))
+        store.settings = SimpleNamespace(
+            top_k=len(request.context), embedding_model="retrieved-passages"
+        )
+        return Tutor(store=store, llm=self._tutor.llm)
 
 
 class TuteurAnswerEvaluationAdapter(_TuteurAdapter):
@@ -252,8 +324,16 @@ class TuteurIntentClassifierAdapter(_TuteurAdapter):
 def build_tutor(settings: Settings) -> Any:
     """Constructs the GenAI module's ``Tutor`` (needs ``pip install -e .`` of the repo root)."""
     from tuteur.generation import Tutor  # lazy: heavy imports (chromadb, sentence-transformers)
+    from tuteur.llm import LLM
 
-    tutor = Tutor()
+    try:
+        tutor = Tutor()
+    except (ImportError, OSError) as exc:  # chromadb / sentence-transformers missing or blocked
+        log.warning(
+            "GenAI module without its vector store (%s): only the platform's courses are searched",
+            exc,
+        )
+        tutor = Tutor(store=PassageStore([]), llm=LLM())
     # The module's client retries 8 times with no timeout: fine for a CLI, but it would hang a request.
     tutor.llm.client = tutor.llm.client.with_options(
         timeout=settings.genai_timeout_s, max_retries=2

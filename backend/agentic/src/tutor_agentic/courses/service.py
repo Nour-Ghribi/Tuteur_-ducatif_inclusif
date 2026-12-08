@@ -258,6 +258,12 @@ class CourseService:
 
     # --- access and retrieval (used by the tutor) ----------------------------------------------
 
+    def course_title(self, course_id: str) -> str | None:
+        """Title of a platform course (``None`` for other course ids)."""
+        with self._db.session() as session:
+            course = session.get(Course, course_id)
+            return course.title if course is not None else None
+
     def is_course(self, course_id: str) -> bool:
         with self._db.session() as session:
             return session.get(Course, course_id) is not None
@@ -285,7 +291,7 @@ class CourseService:
         """Best passages of the course and of the conversation's attachments.
 
         Callers have checked access already (the tutor service does, before the workflow runs).
-        A request with no matching word ("make me a quiz") still gets the beginning of the
+        A request with no matching word ("make me a quiz") gets passages spread over the whole
         material, so generic requests work on the course rather than on nothing.
         """
         with self._db.session() as session:
@@ -308,7 +314,7 @@ class CourseService:
         scores = bm25_rank(query, [r.text for r in rows])
         ranked = sorted(range(len(rows)), key=lambda i: (-scores[i], i))
         if scores[ranked[0]] <= 0:
-            ranked = list(range(len(rows)))  # nothing matches: the material in reading order
+            ranked = _spread(len(rows), top_k)  # nothing matches: an overview of the material
         return [
             Passage(rows[i].document_id, rows[i].id, rows[i].page, rows[i].text, scores[i])
             for i in ranked[:top_k]
@@ -464,3 +470,11 @@ class CourseService:
             chunk_count=document.chunk_count,
             created_at=document.created_at,
         )
+
+
+def _spread(total: int, count: int) -> list[int]:
+    """``count`` indexes evenly spread over ``range(total)``, in reading order."""
+    if count >= total:
+        return list(range(total))
+    step = total / count
+    return sorted({int(i * step) for i in range(count)})
