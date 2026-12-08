@@ -50,6 +50,7 @@ class PresentationFormat(StrEnum):
     CONCEPT_MAP = "concept_map"
     STEPS = "steps"
     COMPARISON = "comparison"
+    VISUAL_SUMMARY = "visual_summary"
 
 
 class Difficulty(StrEnum):

@@ -21,6 +21,7 @@ from ..schemas.content import (
     RemediationContent,
     ReportSummaryContent,
     StepsContent,
+    VisualSummaryContent,
 )
 from ..state import AnswerEvaluation, RecommendationOutcome
 
@@ -88,6 +89,12 @@ def content_blocks(content: EducationalContent, evidence: str = "single") -> lis
                     for e in content.edges
                 ],
             )
+        ]
+    if isinstance(content, VisualSummaryContent):
+        # the picture (added by generate_visual) shows them too; as text they reach everyone
+        return [
+            ui.HeadingBlock(text=content.title),
+            ui.BulletListBlock(items=[f"{p.label} : {p.detail}" for p in content.key_points]),
         ]
     if isinstance(content, StepsContent):
         return [

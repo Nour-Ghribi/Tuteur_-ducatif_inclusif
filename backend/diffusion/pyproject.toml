@@ -1,0 +1,28 @@
+[project]
+name = "tutor-diffusion-service"
+version = "1.0.0"
+description = "Text-to-image latent diffusion microservice (educational visuals) for the inclusive tutor"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "pydantic>=2.7,<3",
+    "pillow>=10",
+]
+
+[project.optional-dependencies]
+# The GPU image brings torch; these load and run the diffusion pipeline.
+diffusers = [
+    "diffusers>=0.31",
+    "transformers>=4.45",
+    "accelerate>=1.0",
+    "safetensors>=0.4",
+]
+dev = [
+    "pytest>=8",
+    "httpx>=0.27",
+]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"

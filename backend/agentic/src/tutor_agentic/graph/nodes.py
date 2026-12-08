@@ -6,6 +6,9 @@ service calls wrapped with typed error handling.
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
+
 from dataclasses import dataclass
 from typing import Any
 
@@ -599,6 +602,61 @@ class TutorNodes:
                 )
         return {"image_blocks": blocks, "warnings": warnings, "simulated_services": simulated}
 
+    # --- visual summary (diffusion) ------------------------------------------------------------
+
+    async def generate_visual(self, state: TutorState) -> Update:
+        """Paints the illustration of a visual summary and composes the summary picture.
+
+        The diffusion service paints the scene described by the generated ``image_prompt``; the
+        title and key points are written by the platform (diffusion models write text badly).
+        Without the service, or when it fails, the picture is drawn without illustration and the
+        key points stay on the page as text.
+        """
+        from ..schemas.content import VisualSummaryContent
+
+        generation = state.get("generation")
+        if generation is None or has_fatal_error(state):
+            return {}
+        content = generation.content
+        if not isinstance(content, VisualSummaryContent):
+            return {}
+        illustration, warnings, credit = None, [], None
+        generator = self._adapters.image_generator
+        if generator is not None:
+            # same prompt, same seed: a summary asked twice gets the same picture
+            seed = int.from_bytes(hashlib.sha256(content.image_prompt.encode()).digest()[:4], "big")
+            try:
+                illustration = await generator.illustrate(content.image_prompt, seed=seed)
+                credit = f"Illustration : IA ({illustration.model}), à vérifier avec ton cours"
+            except AdapterError:
+                warnings.append("illustration_unavailable")
+        try:
+            block = await asyncio.to_thread(
+                self._render_visual,
+                content,
+                illustration.png if illustration else None,
+                _language(state),
+                credit,
+            )
+        except Exception:  # noqa: BLE001 -- the key points are still on the page as text
+            return {"warnings": [*warnings, "visual_generation_failed"]}
+        return {"visual_block": block, "warnings": warnings} if block else {"warnings": warnings}
+
+    def _render_visual(self, content, illustration: bytes | None, language: str, credit):
+        from ..visual import compose, save
+
+        assets = self._deps.adapters.assets
+        if assets is None:
+            return None
+        png = compose(content, illustration, language=language, credit=credit)
+        path = save(png, self._deps.settings.images_dir / "visual_summaries")
+        details = "\n".join(f"{p.label} : {p.detail}" for p in content.key_points)
+        return ui.ImageBlock(
+            asset_id=assets.register(path).asset_id,
+            alt_text=content.alt_text,
+            long_description=f"{content.title}\n{details}"[:2000],
+        )
+
     # --- audio (Step 7) -----------------------------------------------------------------------
 
     async def generate_audio(self, state: TutorState) -> Update:
@@ -788,15 +846,8 @@ class TutorNodes:
 
         if not blocks:
             blocks = [ui.FallbackBlock(reason_code="nothing_to_display")]
-
-        # Prepend audio block if TTS was generated (Step 7)
-        if (audio := state.get("audio_block")) is not None:
-            blocks = [audio, *blocks]
-
-        # Prepend video block if generated (Step 10)
-        if (video := state.get("video_block")) is not None:
-            blocks = [video, *blocks]
-
+        # Audio, video and the summary picture are produced after this node, in parallel:
+        # ``finalize`` puts them first.
         return {"ui_blocks": blocks, "issued_questions": ui_planner.issued_items(content)}
 
     def recover(self, state: TutorState) -> Update:
@@ -835,6 +886,9 @@ class TutorNodes:
             "model_id": generation.model_id if generation else None,
         }
         blocks = state.get("ui_blocks") or [ui.FallbackBlock(reason_code="internal_error")]
+        if not fallback_used:  # media made in parallel after plan_ui go first
+            media = [state.get(k) for k in ("visual_block", "video_block", "audio_block")]
+            blocks = [*(m for m in media if m is not None), *blocks]
         try:
             # Full re-validation from plain data: nothing unvalidated reaches the client.
             spec = ui.UISpec.model_validate(

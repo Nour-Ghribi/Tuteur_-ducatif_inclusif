@@ -83,6 +83,12 @@ class Settings(BaseSettings):
     video_enabled: bool = False
     video_max_slides: int = Field(12, ge=2, le=20)
 
+    # Diffusion service (backend/diffusion): text-to-image for visual summaries. Unset: the
+    # summary picture is drawn without illustration (title and key points only).
+    diffusion_service_url: AnyHttpUrl | None = None
+    diffusion_timeout_s: float = Field(120.0, gt=0, le=600)  # first call may load the model
+    diffusion_steps: int | None = Field(None, ge=1, le=50)  # None: the service's default
+
     # Accounts, sessions and conversation memory. SQLite locally, PostgreSQL in production
     # (e.g. postgresql+psycopg://user:password@host/tutor). Unset in development: a local SQLite
     # file; unset in test/staging: in-memory stores, no accounts (every request refused);

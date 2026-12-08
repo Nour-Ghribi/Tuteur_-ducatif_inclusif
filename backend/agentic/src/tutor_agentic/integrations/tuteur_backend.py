@@ -70,6 +70,7 @@ FORMAT_TASKS = (
     GenerationTask.STEPS,
     GenerationTask.COMPARISON,
     GenerationTask.CONCEPT_CARDS,
+    GenerationTask.VISUAL_SUMMARY,
 )
 
 

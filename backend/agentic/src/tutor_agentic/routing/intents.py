@@ -17,6 +17,7 @@ class Intent(StrEnum):
     CONCEPT_MAP = "concept_map"
     STEPS = "steps"
     COMPARISON = "comparison"
+    VISUAL_SUMMARY = "visual_summary"
     NEW_EXERCISE = "new_exercise"
 
 
@@ -28,6 +29,7 @@ FORMAT_TO_INTENT: dict[PresentationFormat, Intent] = {
     PresentationFormat.CONCEPT_MAP: Intent.CONCEPT_MAP,
     PresentationFormat.STEPS: Intent.STEPS,
     PresentationFormat.COMPARISON: Intent.COMPARISON,
+    PresentationFormat.VISUAL_SUMMARY: Intent.VISUAL_SUMMARY,
 }
 
 INTENT_TO_TASK: dict[Intent, GenerationTask] = {
@@ -38,6 +40,7 @@ INTENT_TO_TASK: dict[Intent, GenerationTask] = {
     Intent.CONCEPT_MAP: GenerationTask.CONCEPT_MAP,
     Intent.STEPS: GenerationTask.STEPS,
     Intent.COMPARISON: GenerationTask.COMPARISON,
+    Intent.VISUAL_SUMMARY: GenerationTask.VISUAL_SUMMARY,
     Intent.NEW_EXERCISE: GenerationTask.QUIZ,
 }
 

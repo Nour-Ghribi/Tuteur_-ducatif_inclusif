@@ -19,6 +19,7 @@ from ..schemas.content import (
     GenerationTask,
     ReportSummaryContent,
     StepsContent,
+    VisualSummaryContent,
 )
 from .loader import load_ext_prompt
 
@@ -27,6 +28,7 @@ TASK_SCHEMA: dict[GenerationTask, tuple[str, type[BaseModel]]] = {
     GenerationTask.STEPS: ("steps", StepsContent),
     GenerationTask.COMPARISON: ("comparison", ComparisonContent),
     GenerationTask.CONCEPT_CARDS: ("concept_cards", ConceptCardsContent),
+    GenerationTask.VISUAL_SUMMARY: ("visual_summary", VisualSummaryContent),
 }
 
 
@@ -59,6 +61,8 @@ def generate_format(llm: Any, request: GenerationRequest) -> tuple[EducationalCo
     prompt = load_ext_prompt(name)
     system, user = prompt.render(
         _reading_level(request),
+        language=request.preferences.language or "fr",
+        school_level=request.preferences.school_level or "middle",
         context=format_passages(request.context),
         topic=request.topic,
         request=request.learner_request or request.topic,

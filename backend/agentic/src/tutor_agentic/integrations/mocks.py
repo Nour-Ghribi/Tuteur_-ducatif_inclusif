@@ -300,6 +300,20 @@ def build_mock_content(request: GenerationRequest) -> dict:
                 for i in range(min(3, len(sentences)))
             ],
         }
+    if task is GenerationTask.VISUAL_SUMMARY:
+        return {
+            "kind": "visual_summary",
+            "title": _clip(topic, 120),
+            "key_points": [
+                {"label": f"{labels['notion']} {i + 1}", "detail": _clip(pick(i), 300)}
+                for i in range(min(4, max(2, len(sentences))))
+            ],
+            "image_prompt": _clip(
+                f"clean flat educational illustration about {topic}, soft colors, white background",
+                600,
+            ),
+            "alt_text": _clip(f"[simulated] {topic}", 300),
+        }
     if task is GenerationTask.REMEDIATION:
         return {
             "kind": "remediation",

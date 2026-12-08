@@ -26,7 +26,16 @@ import type { MessageKey } from "../i18n";
 import { UISpecRenderer } from "../renderer/UISpecRenderer";
 import { parseTutorResponse, type TutorResponse } from "../ui-schema/schema";
 
-const FORMATS = ["explanation", "quiz", "flashcards", "concept_cards", "concept_map", "steps", "comparison"] as const;
+const FORMATS = [
+  "explanation",
+  "quiz",
+  "flashcards",
+  "concept_cards",
+  "concept_map",
+  "steps",
+  "comparison",
+  "visual_summary",
+] as const;
 const DEFAULT_COURSE = "demo-bio-101";
 
 const SUGGESTIONS: { icon: LucideIcon; title: MessageKey; text: MessageKey; format: string }[] = [

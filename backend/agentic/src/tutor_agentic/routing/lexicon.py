@@ -32,6 +32,13 @@ INTENT_PATTERNS: dict[Intent, tuple[str, ...]] = {
         r"\bversus\b",
         r"\bvs\.?\s",
     ),
+    Intent.VISUAL_SUMMARY: (
+        r"\bvisual summar",
+        r"\binfographi",
+        r"\b(images?|illustrations?|dessins?|visuels?|posters?|affiches?)\b.*\bresum",
+        r"\bresum\w* (visuel|en images?|illustre)",
+        r"\billustre[- ]moi\b",
+    ),
     Intent.CONCEPT_CARDS: (
         r"\b(key|main|core) concepts?\b",
         r"\bconcepts? (cles?|principaux|importants)\b",
@@ -71,6 +78,7 @@ PRIORITY: tuple[Intent, ...] = (
     Intent.CONCEPT_MAP,
     Intent.STEPS,
     Intent.COMPARISON,
+    Intent.VISUAL_SUMMARY,
     Intent.CONCEPT_CARDS,
     Intent.EXPLAIN,
 )

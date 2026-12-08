@@ -54,6 +54,8 @@ services:
       TUTOR_GENAI_SERVICE_URL: "${TUTOR_GENAI_SERVICE_URL:-}"
       TUTOR_RL_SERVICE_URL: "http://rl:8001"
       TUTOR_INCLUSION_SERVICE_URL: "${TUTOR_INCLUSION_SERVICE_URL:-}"
+      # Diffusion service (profile "gpu"): http://diffusion:8002 ; empty = summaries without illustration
+      TUTOR_DIFFUSION_SERVICE_URL: "${TUTOR_DIFFUSION_SERVICE_URL:-}"
       TUTOR_SERVICE_API_KEY: "${TUTOR_SERVICE_API_KEY:-}"
       # Accounts, sessions, profiles, learning history, conversation memory.
       # PostgreSQL: postgresql+psycopg://user:password@host:5432/tutor
@@ -160,6 +162,47 @@ services:
       timeout: 3s
       retries: 5
       start_period: 10s
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Diffusion microservice (text-to-image, GPU) — docker compose --profile gpu up
+  # ---------------------------------------------------------------------------
+  diffusion:
+    build:
+      context: .
+      dockerfile: backend/diffusion/Dockerfile
+    image: tuteur-inclusif-diffusion:local
+    profiles: ["gpu"]
+    environment:
+      DIFFUSION_ENGINE: "${DIFFUSION_ENGINE:-diffusers}"
+      DIFFUSION_MODEL: "${DIFFUSION_MODEL:-stabilityai/sd-turbo}"
+      DIFFUSION_DEFAULT_STEPS: "${DIFFUSION_DEFAULT_STEPS:-4}"
+      DIFFUSION_DEFAULT_GUIDANCE: "${DIFFUSION_DEFAULT_GUIDANCE:-0.0}"
+      DIFFUSION_SERVICE_API_KEY: "${TUTOR_SERVICE_API_KEY:-}"
+      HF_TOKEN: "${HF_TOKEN:-}"
+    ports:
+      - "${DIFFUSION_PORT:-8002}:8002"
+    volumes:
+      - diffusion_models:/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=2)
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
     restart: unless-stopped
 
   mlflow:
@@ -394,4 +437,5 @@ volumes:
   tutor_images:
   tutor_images_adapted:
   tutor_rl_checkpoints:
+  diffusion_models:
 

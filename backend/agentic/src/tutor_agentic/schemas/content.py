@@ -22,6 +22,7 @@ class GenerationTask(StrEnum):
     CONCEPT_MAP = "concept_map"
     STEPS = "steps"
     COMPARISON = "comparison"
+    VISUAL_SUMMARY = "visual_summary"
     REMEDIATION = "remediation"
     REPORT_SUMMARY = "report_summary"
 
@@ -169,6 +170,26 @@ class ComparisonContent(ContractModel):
         return self
 
 
+class VisualKeyPoint(ContractModel):
+    label: bounded(80)  # printed on the image: a few words
+    detail: bounded(300)  # one sentence, shown under the image
+
+
+class VisualSummaryContent(ContractModel):
+    """A summary picture: key points of the course around an illustration.
+
+    ``image_prompt`` (English) is given to the text-to-image diffusion model; the title and the
+    key points are drawn onto the picture by the platform, because diffusion models do not
+    write legible text. ``alt_text`` describes the illustration for screen readers.
+    """
+
+    kind: Literal["visual_summary"] = "visual_summary"
+    title: bounded(120)
+    key_points: list[VisualKeyPoint] = Field(min_length=2, max_length=6)
+    image_prompt: bounded(600)
+    alt_text: bounded(300)
+
+
 class RemediationContent(ContractModel):
     """Targeted re-explanation plus one exercise. ``diagnostic`` is a hypothesis, never a fact."""
 
@@ -192,6 +213,7 @@ EducationalContent = Annotated[
     | ConceptMapContent
     | StepsContent
     | ComparisonContent
+    | VisualSummaryContent
     | RemediationContent
     | ReportSummaryContent,
     Field(discriminator="kind"),

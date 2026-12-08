@@ -9,6 +9,7 @@ from ..config import Settings
 from ..telemetry import Telemetry
 from . import mocks
 from .base import HttpJsonClient, ResiliencePolicy
+from .diffusion import HttpDiffusionClient, ImageGenerationPort
 from .ports import (
     AnswerEvaluationPort,
     ContentGenerationPort,
@@ -41,6 +42,7 @@ class AdapterSet:
     learning_records: LearningRecordsPort
     inclusion: InclusionPort
     intent_classifier: IntentClassifierPort | None = None
+    image_generator: ImageGenerationPort | None = None  # diffusion service, optional
     assets: AssetRegistry | None = None
 
     def modes(self) -> dict[str, str]:
@@ -174,6 +176,14 @@ def build_adapters(settings: Settings, telemetry: Telemetry, tutor=None) -> Adap
             HttpLearningRecordsAdapter,
             mocks.MockLearningRecordsAdapter,
         ),
+        image_generator=HttpDiffusionClient(
+            str(settings.diffusion_service_url),
+            timeout_s=settings.diffusion_timeout_s,
+            api_key=api_key,
+            steps=settings.diffusion_steps,
+        )
+        if settings.diffusion_service_url
+        else None,
         assets=assets,
         **parts,
     )
