@@ -1,0 +1,323 @@
+{
+  "photo-01": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "photo-02": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "photo-03": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "photo-04": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "photo-05": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "photo-06": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "photo-07": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "photo-08": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "photo-09": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "photo-10": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "projet-01": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "projet-02": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "projet-03": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "projet-04": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "projet-05": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "projet-06": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "ws-01": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 0.5,
+    "unsupported_claims": []
+  },
+  "ws-02": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "ws-03": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "ws-04": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "soa-01": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 0.5,
+    "answer_correctness": 0.5,
+    "unsupported_claims": []
+  },
+  "soa-02": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 0.5,
+    "unsupported_claims": []
+  },
+  "soa-03": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "soa-04": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "soa-05": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "soa-06": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "soa-07": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "wsdl-01": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "wsdl-02": {
+    "faithfulness": 0.3333333333333333,
+    "answer_relevancy": 0.5,
+    "answer_correctness": 0.5,
+    "unsupported_claims": [
+      "Chaque opération possède un message d'entrée.",
+      "Chaque opération possède des messages de sortie."
+    ]
+  },
+  "wsdl-03": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 0.0,
+    "answer_correctness": 0.0,
+    "unsupported_claims": []
+  },
+  "wsdl-04": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "wsdl-05": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "wsdl-06": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "wsdl-07": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 0.5,
+    "unsupported_claims": []
+  },
+  "soap-01": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "soap-02": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 0.5,
+    "unsupported_claims": []
+  },
+  "soap-03": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "soap-04": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "soap-05": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "soap-06": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "soap-07": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "soap-08": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "soap-09": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "soap-10": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "xml-01": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "xml-02": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "xml-03": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "xml-04": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "xml-05": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "xml-06": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "xml-07": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  },
+  "xml-08": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 0.5,
+    "answer_correctness": 0.5,
+    "unsupported_claims": []
+  },
+  "xml-09": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_correctness": 1.0,
+    "unsupported_claims": []
+  }
+}

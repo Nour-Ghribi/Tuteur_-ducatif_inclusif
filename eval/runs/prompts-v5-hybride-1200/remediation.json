@@ -1,0 +1,133 @@
+[
+  {
+    "id": "rem-01",
+    "question": "Que rejette la photosynthèse dans l'atmosphère ?",
+    "diagnostic": "Il ne faut pas confondre photosynthèse et respiration. La photosynthèse rejette du dioxygène.",
+    "explanation": "La photosynthèse produit du glucose. Elle rejette du dioxygène. La respiration consomme du dioxygène et rejette du dioxyde de carbone. Le jour, la photosynthèse est plus intense que la respiration. Donc la plante rejette globalement du dioxygène.",
+    "exercise": {
+      "type": "vrai_faux",
+      "question": "Vrai ou faux : La photosynthèse libère du dioxyde de carbone.",
+      "choices": [],
+      "answer": "Faux",
+      "explanation": "La photosynthèse libère du dioxygène, pas du dioxyde de carbone.",
+      "difficulty": "facile",
+      "competence": "Différence entre produits de la photosynthèse et de la respiration",
+      "source_pages": [
+        1
+      ]
+    },
+    "similarity": 0.8886749121129682,
+    "words": 37,
+    "words_per_sentence": 7.4,
+    "kandel_moles": 66.21332432432433
+  },
+  {
+    "id": "rem-02",
+    "question": "Quand la photosynthèse a-t-elle lieu ?",
+    "diagnostic": "L'élève a confondu la photosynthèse avec la respiration, pensant qu’elle se produit jour et nuit.",
+    "explanation": "La photosynthèse n’a lieu que lorsqu’il y a lumière ; la respiration se produit toujours.",
+    "exercise": {
+      "type": "vrai_faux",
+      "question": "La photosynthèse se produit uniquement la nuit.",
+      "choices": [],
+      "answer": "Faux",
+      "explanation": "Elle nécessite la lumière, donc elle se produit le jour.",
+      "difficulty": "facile",
+      "competence": "photosynthèse - moment",
+      "source_pages": [
+        1
+      ]
+    },
+    "similarity": 0.8845955672093894,
+    "words": 14,
+    "words_per_sentence": 7.0,
+    "kandel_moles": 68.4664285714286
+  },
+  {
+    "id": "rem-03",
+    "question": "Par où le CO2 entre-t-il dans la feuille ?",
+    "diagnostic": "Vous avez pensé que le CO2 vient des racines.",
+    "explanation": "Le CO2 entre dans la feuille par les stomates. Les racines absorbent l'eau, pas le CO2.",
+    "exercise": {
+      "type": "vrai_faux",
+      "question": "Le dioxyde de carbone entre dans la feuille par les stomates.",
+      "choices": [],
+      "answer": "Vrai",
+      "explanation": "Le cours indique que le CO2 passe par les stomates.",
+      "difficulty": "facile",
+      "competence": "Comprendre le point d’entrée du CO2 dans la feuille",
+      "source_pages": [
+        1
+      ]
+    },
+    "similarity": 0.9031294671558572,
+    "words": 16,
+    "words_per_sentence": 8.0,
+    "kandel_moles": 97.68
+  },
+  {
+    "id": "rem-04",
+    "question": "Pourquoi les feuilles sont-elles vertes ?",
+    "diagnostic": "Tu as confondu absorption et réflexion de la lumière verte. Tu penses que la chlorophylle absorbe le vert.",
+    "explanation": "La chlorophylle capte la lumière rouge et bleue. Elle reflète la lumière verte. La réflexion rend les feuilles vertes.",
+    "exercise": {
+      "type": "vrai_faux",
+      "question": "La chlorophylle absorbe-t-elle la lumière verte ?",
+      "choices": [],
+      "answer": "Faux",
+      "explanation": "La chlorophylle reflète la lumière verte, elle n'absorbe pas le vert.",
+      "difficulty": "facile",
+      "competence": "Compréhension de la couleur des feuilles",
+      "source_pages": [
+        1
+      ]
+    },
+    "similarity": 0.8822691563841321,
+    "words": 19,
+    "words_per_sentence": 6.333333333333333,
+    "kandel_moles": 92.10850877192983
+  },
+  {
+    "id": "rem-05",
+    "question": "Quel langage décrit l'interface d'un service web ?",
+    "diagnostic": "Vous avez confondu le langage de description WSDL avec le protocole SOAP.",
+    "explanation": "WSDL est un langage de description de services web en XML. Il décrit l’interface des services. SOAP est un protocole qui exécute les services à distance. Le langage WSDL décrit le contrat du service. Le protocole SOAP exécute les services à distance.",
+    "exercise": {
+      "type": "vrai_faux",
+      "question": "Vrai ou faux : SOAP décrit l’interface d’un service web.",
+      "choices": [],
+      "answer": "Faux",
+      "explanation": "SOAP est un protocole, il n’est pas utilisé pour décrire l’interface du service.",
+      "difficulty": "facile",
+      "competence": "Différence entre langage de description et protocole",
+      "source_pages": [
+        3,
+        4
+      ]
+    },
+    "similarity": 0.9134812908348033,
+    "words": 42,
+    "words_per_sentence": 8.4,
+    "kandel_moles": 75.80733333333333
+  },
+  {
+    "id": "rem-06",
+    "question": "Avec quel attribut un élément de l'entête SOAP doit-il obligatoirement être compris par le récepteur ?",
+    "diagnostic": "Tu as confondu les valeurs de l’attribut mustUnderstand. Tu penses que 0 rend l’élément obligatoire.",
+    "explanation": "L’attribut mustUnderstand indique si l’élément est obligatoire. Valeur 0 signifie que l’élément est optionnel. Valeur 1 signifie que l’élément doit être compris. Si le récepteur ne comprend pas l’élément, le traitement échoue.",
+    "exercise": {
+      "type": "vrai_faux",
+      "question": "Un élément d’en‑tête avec mustUnderstand=\"0\" est obligatoire ?",
+      "choices": [],
+      "answer": "Faux",
+      "explanation": "Valeur 0 rend l’élément optionnel, pas obligatoire.",
+      "difficulty": "facile",
+      "competence": "Compréhension de l’attribut mustUnderstand",
+      "source_pages": []
+    },
+    "similarity": 0.8578763327848555,
+    "words": 32,
+    "words_per_sentence": 8.0,
+    "kandel_moles": 58.58000000000001
+  }
+]

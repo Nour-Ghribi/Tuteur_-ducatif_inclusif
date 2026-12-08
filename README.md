@@ -60,7 +60,10 @@ la génération avec un LLM simulé.
 
 ## Évaluation
 
-Jeu de référence : `eval/reference.jsonl` (16 questions + 2 hors cours) et `eval/remediation.jsonl` (4 erreurs d'élève).
+Jeu de référence : `eval/reference.jsonl` (53 questions sur 7 cours + 4 hors cours), `eval/paraphrases.jsonl`
+(20 questions reformulées comme un élève) et `eval/remediation.jsonl` (6 erreurs d'élève).
+Les cours SOA (`data/raw/soa/`, PDF du professeur) ne sont pas dans le dépôt : les indexer avec `tuteur ingest`.
+Les résultats v1 à v5 ci-dessous ont été obtenus sur la première version du jeu (16 questions, 2 cours, passages de 800).
 
 ```bash
 tuteur eval --prompts 1                 # évalue les prompts v1 (juge léger par défaut)
@@ -128,29 +131,64 @@ Attention au bruit : avec 16 questions et une génération à température 0.3, 
 prompt varient (ex. remédiation : 25 % → 0 % de quasi-doublons alors que son prompt n'a pas changé).
 Seuls les écarts nets et cohérents sont à interpréter.
 
-### Taille des passages : pourquoi 800 caractères
+### Taille des passages : 1 200 caractères
 
 `tuteur eval --decoupage 300 400 600 800 1000 1200 --cours <cours…>` découpe et indexe les cours à
 chaque taille (chevauchement gardé à 150/800 de la taille), puis mesure la recherche seule : pas
-de LLM, pas de quota. Les 2 cours, recherche hybride, 13/11/2026 :
+de LLM, pas de quota. Recherche hybride.
 
-| Taille | Passages | Les 5 envoyés = part du cours | hit@5 référence (16) | hit@5 reformulées (10) | hit@1 référence | hit@1 reformulées |
+**7 cours (photosynthèse, sujet du projet, 5 cours SOA : services web, XML, SOA, SOAP, WSDL),
+53 questions de référence et 20 reformulées, 8/12/2026** (`eval/results/chunk-sizes.json`) :
+
+| Taille | Passages | hit@5 référence | hit@1 référence | hit@5 reformulées | hit@1 reformulées | MRR reformulées |
 |---|---|---|---|---|---|---|
-| 300 | 50 | 10 % | 1.00 | 1.00 | 0.50 | 0.30 |
-| 400 | 34 | 15 % | 1.00 | 0.90 | 0.81 | 0.50 |
-| 600 | 24 | 21 % | 1.00 | 0.90 | 0.75 | 0.60 |
-| **800** | 19 | 26 % | **1.00** | **1.00** | 0.75 | 0.70 |
-| 1000 | 15 | 33 % | 1.00 | 1.00 | 0.88 | 0.70 |
-| 1200 | 11 | 45 % | 1.00 | 1.00 | 0.75 | 0.90 |
+| 300 | 384 | 0.89 | 0.55 | 0.50 | 0.15 | 0.28 |
+| 400 | 280 | 0.87 | 0.64 | 0.60 | 0.25 | 0.36 |
+| 600 | 193 | 0.94 | 0.64 | 0.70 | 0.40 | 0.49 |
+| 800 | 166 | 0.96 | 0.66 | 0.75 | 0.45 | 0.56 |
+| 1000 | 149 | 0.96 | 0.72 | 0.85 | 0.35 | 0.56 |
+| **1200** | 140 | **0.96** | **0.72** | **0.85** | **0.60** | **0.69** |
 
-- **Ce qui compte, hit@5** (le bon passage parmi les 5 envoyés au LLM) : à 400 et 600, une question
-  reformulée sur 10 rate son passage. À partir de 800, 100 % partout.
-- **Plus grand n'est pas mieux** : à 1 200, les 5 passages envoyés couvrent 45 % de tout le cours,
-  donc les trouver devient presque automatique (la mesure ne départage plus rien), et le LLM reçoit
-  environ 4 800 caractères au lieu de 3 000 (plus de tokens, plus de texte hors sujet).
-- **Choix gardé : 800**, la plus petite taille qui trouve toujours le bon passage dans les deux jeux.
-- **Prudence** : 2 petits cours ; un écart de 0.06 (référence) ou 0.10 (reformulées) = une question.
-  Sur des cours plus longs, la comparaison serait plus discriminante.
+- **Choix : 1 200 caractères, chevauchement 225** (`CHUNK_SIZE` / `CHUNK_OVERLAP`). C'est la taille la
+  meilleure ou à égalité sur toutes les mesures, et l'écart est net sur les questions d'élève
+  (bon passage premier : 0.45 à 800, 0.60 à 1 200).
+- **Le premier test (2 petits cours, 19 passages, `chunk-sizes-2cours.json`) avait retenu 800** : tout
+  était à 1.00 à partir de 800, car les 5 passages envoyés couvraient jusqu'à 45 % du corpus. Avec
+  140 passages, ils n'en couvrent que 4 % : la mesure départage enfin les tailles.
+- **Ce qui reste raté, même à 1 200** : 2 questions de référence sur 53 (les 4 types d'opérations
+  WSDL, les 4 dérivations de types XML : l'information est répartie sur plusieurs pages) et 3
+  reformulées sur 20 (questions d'élève sans aucun mot du cours).
+- Le LLM reçoit environ 5 × 1 000 caractères au lieu de 5 × 600 : un peu plus de tokens par réponse.
+
+### Évaluation complète sur le jeu agrandi (v5, passages de 1 200)
+
+`tuteur eval --prompts 5 --recherche hybride --label prompts-v5-hybride-1200`, 8/12/2026 :
+7 cours, 53 questions + 4 hors cours, 20 reformulées, 6 remédiations ; réponses générées et
+jugées en standard et en FALC (`eval/results/prompts-v5-hybride-1200-leger.json`).
+
+| | Ancien jeu (16 q., 2 cours) | **Jeu agrandi (53 q., 7 cours)** |
+|---|---|---|
+| Fidélité au cours, standard / FALC | 1.00 / 1.00 | **0.99 / 0.99** |
+| Pertinence, standard / FALC | 1.00 / 1.00 | 0.96 / 0.95 |
+| Exactitude vs référence, standard / FALC | 1.00 / 1.00 | 0.91 / 0.92 |
+| Refus des questions hors cours | 100 % (2) | **100 % (4)**, dont « Qu'est-ce que REST ? » |
+| Bonne page citée (PDF) | 0.67 / 0.83 (6 questions) | **0.93 / 0.93** (43 questions) |
+| Recherche : hit@5 référence / reformulées | 1.00 / 1.00 | 0.96 / 0.85 |
+| Remédiations : exercices quasi identiques | 25 % (4 cas) | 0 % (6 cas) |
+
+Ce que montrent les réponses qui perdent des points :
+
+- **Le tuteur reste fidèle même quand il se trompe.** Fidélité 0.99 : presque rien d'inventé.
+- **Quand la recherche rate, il refuse au lieu d'inventer.** Les 2 questions dont le bon passage
+  n'est pas trouvé (types d'opérations WSDL, dérivations de types XML) donnent « le cours n'en
+  parle pas » ou une réponse partielle : c'est l'essentiel de la baisse d'exactitude.
+- **Réponses incomplètes** (exactitude 0.5) : la réponse est juste mais oublie une partie de la
+  référence (ex. Header SOAP optionnel, sans « premier fils de Envelope »).
+- **Confusion entre deux listes du cours** (soa-01) : les « 4 propriétés du service » mélangées
+  avec d'autres caractéristiques (« sans état », « faiblement couplé ») citées sur la même page.
+- **Une simplification FALC qui perd une nuance** (wsdl-02) : « zéro ou un message en entrée »
+  devient « un message d'entrée ».
+- **Bonne page** : avec 43 questions PDF au lieu de 6, la mesure devient fiable (0.93).
 
 ### Mode simplifié sans exemples inventés (snapshot v4)
 
