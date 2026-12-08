@@ -42,7 +42,7 @@ def split_text(text: str, size: int, overlap: int) -> list[str]:
     return chunks
 
 
-def chunk_document(doc: Document, size: int = 800, overlap: int = 150) -> list[Chunk]:
+def chunk_document(doc: Document, size: int = 1200, overlap: int = 225) -> list[Chunk]:
     chunks = []
     for page in doc.pages:
         for i, text in enumerate(split_text(page.text, size, overlap)):

@@ -399,10 +399,10 @@ def run(
     rd = RunDir(label)
     # Ce qui détermine les réponses générées : si ça change, le cache n'est plus valable.
     config = {"label": label, "generator": settings.llm_model, "prompts": prompts, "top_k": settings.top_k,
-              "search_mode": settings.search_mode}
+              "search_mode": settings.search_mode, "chunk_size": settings.chunk_size}
     previous = rd.load("config")
     if previous:
-        previous = {"search_mode": "dense", **previous}  # les premiers runs étaient tous en dense
+        previous = {"search_mode": "dense", "chunk_size": 800, **previous}  # premiers runs : dense, 800 car.
     if previous and {k: previous.get(k) for k in config} != config:
         raise RuntimeError(f"eval/runs/{label} a été produit avec une autre configuration : {previous}. "
                            "Changez de --label ou supprimez ce dossier.")

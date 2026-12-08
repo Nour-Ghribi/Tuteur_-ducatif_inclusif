@@ -34,8 +34,8 @@ class Settings(BaseSettings):
     chroma_dir: Path = Path("data/chroma")
     images_dir: Path = Path("data/images")
     collection: str = "cours"
-    chunk_size: int = 800
-    chunk_overlap: int = 150
+    chunk_size: int = 1200  # mesuré : meilleure recherche sur 7 cours (README, « Taille des passages »)
+    chunk_overlap: int = 225  # même proportion que l'ancien réglage 150/800
     top_k: int = 5
     # « dense » (embeddings seuls) ou « hybride » (embeddings + BM25, fusion RRF).
     # Hybride par défaut : hit@5 = 1.0 sur questions exactes ET reformulées (dense : 0.94 / 1.0).

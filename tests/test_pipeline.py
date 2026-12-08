@@ -84,7 +84,7 @@ def test_full_pipeline_writes_real_manifest(tmp_path, fake_mlflow):
     assert manifest["is_simulated"] is False and manifest["mlflow_run_id"] == "run-123"
     assert all(Path(p).exists() for p in manifest["artifacts"].values())  # vérifié par l'évaluation mlops
     assert manifest["version"].startswith("rag-")
-    assert fake_mlflow["params"]["chunk_size"] == 800
+    assert fake_mlflow["params"]["chunk_size"] == 1200
     assert "is_synthetic_evaluation" not in fake_mlflow["metrics"]  # les booléens ne sont pas des métriques
 
 
