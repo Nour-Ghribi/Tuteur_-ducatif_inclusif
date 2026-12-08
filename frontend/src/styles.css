@@ -1775,17 +1775,22 @@ th {
 .karaoke-line {
   line-height: 2;
   margin: 0;
+  max-height: 12rem;
+  overflow-y: auto;
+  font-size: 1.1em;
+  word-spacing: 0.12em;
 }
 .karaoke-word {
   display: inline;
   border-radius: 4px;
   padding: 0.1em 0.05em;
+  cursor: pointer;
   transition: background 0.1s;
 }
+/* No change of weight or size: the line must not reflow under the reader's eyes */
 .karaoke-active {
   background: var(--brand);
   color: var(--accent-text);
-  font-weight: 700;
 }
 .karaoke-past {
   color: var(--muted);

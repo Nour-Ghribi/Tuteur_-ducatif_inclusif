@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-
+import logging
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 
@@ -59,9 +59,8 @@ from . import ui_planner
 from .verification import verify
 
 # Lazy import annotation to avoid circular at module load
-from typing import TYPE_CHECKING
 if TYPE_CHECKING:
-    from ..audio import TTSAdapter
+    from ..audio import SpeechServiceTTS, TTSAdapter
 
 Update = dict[str, Any]
 MAX_IMAGES = 2
@@ -74,6 +73,8 @@ REASON_BY_NODE = {
     "load_report_data": "report_data_unavailable",
 }
 
+log = logging.getLogger(__name__)
+
 
 @dataclass
 class GraphDependencies:
@@ -81,7 +82,7 @@ class GraphDependencies:
     intent_router: IntentRouter
     settings: Settings
     telemetry: Telemetry
-    tts: "TTSAdapter | None" = None   # optional TTS for audio generation
+    tts: "TTSAdapter | SpeechServiceTTS | None" = None  # optional read-aloud (karaoke)
 
 
 def _language(state: TutorState) -> str:
@@ -638,7 +639,7 @@ class TutorNodes:
                 _language(state),
                 credit,
             )
-        except Exception:  # noqa: BLE001 -- the key points are still on the page as text
+        except Exception:  # the key points are still on the page as text
             return {"warnings": [*warnings, "visual_generation_failed"]}
         return {"visual_block": block, "warnings": warnings} if block else {"warnings": warnings}
 
@@ -663,7 +664,7 @@ class TutorNodes:
         """Generate TTS audio for the response blocks, if the student's profile requests it.
 
         Runs only when:
-          1. A TTSAdapter is configured (TUTOR_TTS_MODEL is set).
+          1. A speech backend is configured (TUTOR_SPEECH_SERVICE_URL or TUTOR_TTS_MODEL).
           2. The student's preferences have audio_enabled=True (from profile).
           3. The workflow produced content (not a fallback).
 
@@ -700,8 +701,10 @@ class TutorNodes:
                 text,
                 speed=speed,
                 karaoke=karaoke,
+                language=_language(state),
             )
-        except Exception as exc:
+        except Exception:
+            log.warning("audio generation failed", exc_info=True)
             return {"warnings": ["audio_generation_failed"]}
 
         # Register the audio as an asset
@@ -709,9 +712,10 @@ class TutorNodes:
         if assets is None:
             return {"warnings": ["audio_generation_failed"]}
 
-        import tempfile, os
+        import tempfile
+        suffix = ".wav" if result.mime_type == "audio/wav" else ".mp3"
         with tempfile.NamedTemporaryFile(
-            suffix=".mp3", delete=False, dir=str(self._deps.settings.images_dir)
+            suffix=suffix, delete=False, dir=str(self._deps.settings.images_dir)
         ) as f:
             f.write(result.audio_bytes)
             audio_path = f.name
@@ -782,7 +786,8 @@ class TutorNodes:
         """CPU-bound: build slides + render MP4. Called in a thread."""
         import tempfile
         from pathlib import Path as _Path
-        from ..video import script_from_content, render_slides_to_mp4
+
+        from ..video import render_slides_to_mp4, script_from_content
 
         slides = script_from_content(content, topic)
         max_slides = self._deps.settings.video_max_slides

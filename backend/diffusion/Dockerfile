@@ -9,9 +9,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN pip install --no-cache-dir \
+# Keep the image's CUDA build of torch (pip would otherwise pull the latest one, without this
+# CUDA); transformers 5 (and late 4.x) switch themselves off below torch 2.6.
+RUN python -c "import torch; print('torch==' + torch.__version__.split('+')[0])" > /tmp/constraints.txt \
+    && pip install --no-cache-dir -c /tmp/constraints.txt \
         "fastapi>=0.115" "uvicorn>=0.30" "pydantic>=2.7,<3" "pillow>=10" \
-        "diffusers>=0.31" "transformers>=4.45" "accelerate>=1.0" "safetensors>=0.4"
+        "diffusers>=0.31,<0.33" "transformers>=4.45,<4.50" "accelerate>=1.0" "safetensors>=0.4"
 
 COPY backend/diffusion/ /app/backend/diffusion/
 

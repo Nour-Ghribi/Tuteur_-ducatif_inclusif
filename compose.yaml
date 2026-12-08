@@ -56,6 +56,8 @@ services:
       TUTOR_INCLUSION_SERVICE_URL: "${TUTOR_INCLUSION_SERVICE_URL:-}"
       # Diffusion service (profile "gpu"): http://diffusion:8002 ; empty = summaries without illustration
       TUTOR_DIFFUSION_SERVICE_URL: "${TUTOR_DIFFUSION_SERVICE_URL:-}"
+      # Speech service (profile "gpu"): http://speech:8003 ; read-aloud with real word timings
+      TUTOR_SPEECH_SERVICE_URL: "${TUTOR_SPEECH_SERVICE_URL:-}"
       TUTOR_SERVICE_API_KEY: "${TUTOR_SERVICE_API_KEY:-}"
       # Accounts, sessions, profiles, learning history, conversation memory.
       # PostgreSQL: postgresql+psycopg://user:password@host:5432/tutor
@@ -199,6 +201,47 @@ services:
         - >-
           import urllib.request;
           urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=2)
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Speech microservice (karaoke reading: Kokoro TTS + Whisper word timings, GPU)
+  # docker compose --profile gpu up speech
+  # ---------------------------------------------------------------------------
+  speech:
+    build:
+      context: .
+      dockerfile: backend/speech/Dockerfile
+    image: tuteur-inclusif-speech:local
+    profiles: ["gpu"]
+    environment:
+      SPEECH_ENGINE: "${SPEECH_ENGINE:-kokoro}"
+      SPEECH_TTS_MODEL: "${SPEECH_TTS_MODEL:-hexgrad/Kokoro-82M}"
+      SPEECH_ALIGN_MODEL: "${SPEECH_ALIGN_MODEL:-openai/whisper-small}"
+      SPEECH_SERVICE_API_KEY: "${TUTOR_SERVICE_API_KEY:-}"
+      HF_TOKEN: "${HF_TOKEN:-}"
+    ports:
+      - "${SPEECH_PORT:-8003}:8003"
+    volumes:
+      - speech_models:/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:8003/health', timeout=2)
       interval: 15s
       timeout: 3s
       retries: 5
@@ -438,4 +481,5 @@ volumes:
   tutor_images_adapted:
   tutor_rl_checkpoints:
   diffusion_models:
+  speech_models:
 

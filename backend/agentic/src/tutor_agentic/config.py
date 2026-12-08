@@ -89,6 +89,11 @@ class Settings(BaseSettings):
     diffusion_timeout_s: float = Field(120.0, gt=0, le=600)  # first call may load the model
     diffusion_steps: int | None = Field(None, ge=1, le=50)  # None: the service's default
 
+    # Speech service (backend/speech): read-aloud with real word timings (karaoke). Takes
+    # precedence over tts_model; unset with tts_model unset: no audio.
+    speech_service_url: AnyHttpUrl | None = None
+    speech_timeout_s: float = Field(180.0, gt=0, le=600)  # long texts, first call loads models
+
     # Accounts, sessions and conversation memory. SQLite locally, PostgreSQL in production
     # (e.g. postgresql+psycopg://user:password@host/tutor). Unset in development: a local SQLite
     # file; unset in test/staging: in-memory stores, no accounts (every request refused);

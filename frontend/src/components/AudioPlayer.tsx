@@ -8,9 +8,11 @@
  * - Speed display (read-only — the speed was fixed at generation time).
  * - Screen-reader accessible: aria-live region announces the current word.
  *
- * The karaoke highlight uses a simple linear scan through word_timestamps
- * matching currentTime (in ms). It runs on requestAnimationFrame when
- * playing and stops immediately on pause.
+ * The karaoke highlight follows the measured word timings (speech service):
+ * the current word is the last one that has started, so the highlight stays
+ * on it through a pause instead of blinking off. It runs on
+ * requestAnimationFrame while playing; clicking a word replays from it, and
+ * the transcript scrolls to keep the current word in view.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useActions } from "../api/ActionsContext";
@@ -19,12 +21,24 @@ import type { BlockOf } from "../ui-schema/schema";
 
 type Props = { block: BlockOf<"audio"> };
 
-/** Returns the index of the word currently being spoken, or -1. */
-function activeWordIndex(timestamps: BlockOf<"audio">["word_timestamps"], currentMs: number): number {
-  for (let i = 0; i < timestamps.length; i++) {
-    if (currentMs >= timestamps[i].start_ms && currentMs < timestamps[i].end_ms) return i;
+/** Index of the last word whose start has passed (binary search), or -1 before the first. */
+export function activeWordIndex(
+  timestamps: BlockOf<"audio">["word_timestamps"],
+  currentMs: number,
+): number {
+  let low = 0;
+  let high = timestamps.length - 1;
+  let found = -1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (timestamps[mid].start_ms <= currentMs) {
+      found = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
   }
-  return -1;
+  return found;
 }
 
 export function AudioPlayer({ block }: Props) {
@@ -36,6 +50,7 @@ export function AudioPlayer({ block }: Props) {
   const [currentWordIdx, setCurrentWordIdx] = useState(-1);
   const [, setPlaying] = useState(false);
   const liveRef = useRef<HTMLSpanElement>(null);
+  const activeRef = useRef<HTMLSpanElement>(null);
 
   const hasKaraoke = block.word_timestamps.length > 0;
 
@@ -66,6 +81,19 @@ export function AudioPlayer({ block }: Props) {
     setCurrentWordIdx(activeWordIndex(block.word_timestamps, ms));
     rafRef.current = requestAnimationFrame(tick);
   }, [block.word_timestamps]);
+
+  // Keep the word being read in view in a long transcript
+  useEffect(() => {
+    activeRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }, [currentWordIdx]);
+
+  const seekTo = (index: number) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.currentTime = block.word_timestamps[index].start_ms / 1000;
+    setCurrentWordIdx(index);
+    void audio.play()?.catch(() => undefined);
+  };
 
   const onPlay = () => {
     setPlaying(true);
@@ -135,6 +163,8 @@ export function AudioPlayer({ block }: Props) {
             {block.word_timestamps.map((w, i) => (
               <span
                 key={i}
+                ref={i === currentWordIdx ? activeRef : undefined}
+                onClick={() => seekTo(i)}
                 className={
                   i === currentWordIdx
                     ? "karaoke-word karaoke-active"

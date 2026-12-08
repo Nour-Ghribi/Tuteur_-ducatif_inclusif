@@ -14,17 +14,17 @@ Karaoke timestamps
 The OpenAI TTS API does not currently return word-level timestamps.
 When karaoke=True we fall back to a simple linear interpolation that splits
 the text into words and distributes the total duration evenly.
-This is a best-effort approximation; a future version can use Whisper
-forced-alignment or Kokoro's native timestamp output when available.
+This is a best-effort approximation.
+
+``SpeechServiceTTS`` calls the platform's speech service (``backend/speech``) instead: Kokoro reads
+the text and Whisper listens to the result, so every word gets its real time (pauses, slow and
+fast words). It is used whenever ``TUTOR_SPEECH_SERVICE_URL`` is set.
 """
 from __future__ import annotations
 
 import logging
-import math
 import re
-import time
 from dataclasses import dataclass, field
-from pathlib import Path
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +42,7 @@ class TTSResult:
     duration_ms: int             # estimated total duration
     word_timestamps: list[WordTimestamp] = field(default_factory=list)
     model_id: str = ""
+    mime_type: str = "audio/mpeg"
 
 
 class TTSAdapter:
@@ -91,8 +92,9 @@ class TTSAdapter:
         text: str,
         speed: float | None = None,
         karaoke: bool = False,
+        language: str | None = None,
     ) -> TTSResult:
-        """Convert text to speech.
+        """Convert text to speech (``language`` is implied by the voice here).
 
         Parameters
         ----------
@@ -143,8 +145,62 @@ class TTSAdapter:
         return result
 
 
-def make_tts_from_settings(settings) -> TTSAdapter | None:
-    """Build a TTSAdapter from agentic Settings. Returns None if not configured."""
+class SpeechServiceTTS:
+    """Client of the speech service: audio plus the measured time of every word."""
+
+    def __init__(self, base_url: str, api_key: str | None = None, timeout: float = 180.0) -> None:
+        import httpx  # lazy, like the OpenAI client above
+
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+        self._client = httpx.Client(
+            base_url=base_url.rstrip("/"), headers=headers, timeout=timeout
+        )
+
+    def synthesize(
+        self,
+        text: str,
+        speed: float | None = None,
+        karaoke: bool = False,
+        language: str | None = None,
+    ) -> TTSResult:
+        import base64
+
+        response = self._client.post(
+            "/v1/audio/karaoke",
+            json={
+                "text": text,
+                "language": language or "fr",
+                "speed": max(0.5, min(2.0, speed or 1.0)),
+                "timings": karaoke,
+            },
+        )
+        response.raise_for_status()
+        body = response.json()
+        return TTSResult(
+            audio_bytes=base64.b64decode(body["audio_base64"]),
+            duration_ms=int(body["duration_ms"]),
+            word_timestamps=[
+                WordTimestamp(word=w["word"], start_ms=w["start_ms"], end_ms=w["end_ms"])
+                for w in body.get("words", [])
+            ],
+            model_id=f'{body.get("tts_model", "")}+{body.get("aligner", "")}',
+            mime_type=body.get("mime_type", "audio/mpeg"),
+        )
+
+    def close(self) -> None:
+        self._client.close()
+
+
+def make_tts_from_settings(settings) -> TTSAdapter | SpeechServiceTTS | None:
+    """The speech service when configured, else an OpenAI-compatible TTS, else None."""
+    speech_url = getattr(settings, "speech_service_url", None)
+    if speech_url:
+        key = getattr(settings, "service_api_key", None)
+        return SpeechServiceTTS(
+            str(speech_url),
+            api_key=key.get_secret_value() if key else None,
+            timeout=getattr(settings, "speech_timeout_s", 180.0),
+        )
     model = getattr(settings, "tts_model", "") or ""
     if not model:
         return None

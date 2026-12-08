@@ -13,8 +13,8 @@ dependencies = [
 [project.optional-dependencies]
 # The GPU image brings torch; these load and run the diffusion pipeline.
 diffusers = [
-    "diffusers>=0.31",
-    "transformers>=4.45",
+    "diffusers>=0.31,<0.33",
+    "transformers>=4.45,<4.50",
     "accelerate>=1.0",
     "safetensors>=0.4",
 ]
