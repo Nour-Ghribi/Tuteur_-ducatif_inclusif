@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     query_rewrite: bool = True
     # Modèle de la reformulation (tâche courte) ; vide = le LLM générateur.
     rewrite_model: str = "openai/gpt-oss-20b"
+    # Reranker (cross-encoder) : relit les meilleurs candidats avec la question et les reclasse.
+    # Mesuré sur 73 questions : meilleur sur toutes les mesures avec la reformulation (README).
+    # Vide = pas de reranking.
+    rerank_model: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 
 
 @lru_cache

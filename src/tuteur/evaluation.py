@@ -170,6 +170,49 @@ def rewrite_experiment(k: int | None = None) -> dict:
     return report
 
 
+def search_variants_experiment(rerank_model: str, k: int | None = None) -> dict:
+    """Compare 4 recherches sur les mêmes questions : de base, + reformulation, + reranker, + les
+    deux. Les reformulations viennent du cache de `tuteur eval --reformulation` (aucun appel LLM
+    pour les questions déjà reformulées) ; le reranker tourne en local."""
+    settings = get_settings()
+    k = k or settings.top_k
+    base = VectorStore(settings.model_copy(update={"rerank_model": ""}))
+    reranked = VectorStore(settings.model_copy(update={"rerank_model": rerank_model}), client=base.client)
+    reranked.__dict__["_model"] = base._model  # un seul modèle d'embedding en mémoire
+    sources = set(base.documents().values())
+    rewrites = RunDir("rewrite").load("rewrites") or {}
+
+    def searcher(store: VectorStore, rewrite: bool):
+        if not rewrite:
+            return store.search
+        return lambda q, k=None: store.search(q, k=k, extra_queries=[rewrites[q]] if rewrites.get(q) else None)
+
+    variants = {"base": searcher(base, False), "reformulation": searcher(base, True),
+                "reranker": searcher(reranked, False), "les deux": searcher(reranked, True)}
+    report = {"date": datetime.now().isoformat(timespec="seconds"), "k": k, "rerank_model": rerank_model,
+              "sets": {}}
+    for name in ("reference", "paraphrases"):
+        refs = [r for r in load_jsonl(EVAL_DIR / f"{name}.jsonl") if r.get("source") in sources and r.get("evidence")]
+        missing = [r["id"] for r in refs if r["question"] not in rewrites]
+        if missing:
+            raise RuntimeError(f"Reformulations absentes du cache pour {missing} : lancer d'abord tuteur eval --reformulation")
+        report["sets"][name] = {"questions": len(refs),
+                                **{v: retrieval_metrics(base, refs, k, search=fn) for v, fn in variants.items()}}
+    return report
+
+
+def format_variants_experiment(report: dict) -> str:
+    k = report["k"]
+    names = ("base", "reformulation", "reranker", "les deux")
+    lines = [f"Reranker : {report['rerank_model']} · k = {k}", "",
+             f"{'jeu':<13} {'métrique':<8} " + " ".join(f"{n:>13}" for n in names), "-" * 80]
+    for name, s in report["sets"].items():
+        for m in ("hit@1", "hit@3", f"hit@{k}", "mrr"):
+            label = f"{name} ({s['questions']})"
+            lines.append(f"{label:<13} {m:<8} " + " ".join(f"{s[n][m]:>13.2f}" for n in names))
+    return "\n".join(lines)
+
+
 def format_rewrite_experiment(report: dict) -> str:
     k = report["k"]
     lines = [f"Reformulation : {report['prompt']} ({report['rewriter']}) · k = {k}", "",

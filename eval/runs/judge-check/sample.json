@@ -1,0 +1,167 @@
+[
+ {
+  "n": 1,
+  "id": "soap-03",
+  "level": "standard",
+  "question": "Que signifie l'attribut mustUnderstand égal à 1 ?",
+  "answer": "L’attribut mustUnderstand avec la valeur 1 indique que l’élément doit être compris par l’application réceptrice ; si ce n’est pas le cas, le traitement du message par le récepteur doit échouer.",
+  "reference": "L'élément doit être compris par l'application réceptrice, sinon le traitement du message doit échouer.",
+  "judge_f": 1.0,
+  "judge_c": 1.0,
+  "source": "SOAP.pdf"
+ },
+ {
+  "n": 2,
+  "id": "soa-01",
+  "level": "standard",
+  "question": "Quelles sont les 4 propriétés d'un service à retenir ?",
+  "answer": "Les quatre propriétés d’un service à retenir sont : - Il est faiblement couplé (indépendant des autres services) - Il expose un petit nombre d’opérations offrant un traitement de bout en bout - Il est sans état - Il expose un contrat",
+  "reference": "Un service expose un contrat, communique par messages, est autonome, et les frontières entre services sont explicites.",
+  "judge_f": 1.0,
+  "judge_c": 0.5,
+  "source": "SOA.pdf"
+ },
+ {
+  "n": 3,
+  "id": "ws-02",
+  "level": "simplifie",
+  "question": "Quels sont les quatre standards des services web et le rôle de chacun ?",
+  "answer": "XML décrit les informations des services web. SOAP exécute les services à distance. WSDL décrit l’interface du service. UDDI permet de trouver les services nécessaires.",
+  "reference": "XML décrit les informations, SOAP exécute les services à distance, WSDL décrit l'interface des services, UDDI trouve les services.",
+  "judge_f": 1.0,
+  "judge_c": 1.0,
+  "source": "Introduction-ServicesWeb.pdf"
+ },
+ {
+  "n": 4,
+  "id": "wsdl-04",
+  "level": "standard",
+  "question": "À quoi sert l'élément binding en WSDL ?",
+  "answer": "L’élément <binding> sert à lier un <porttype> (c’est‑à‑dire le groupe d’opérations du service) à un protocole d’accès concret (par ex. SOAP 1.1, HTTP GET/POST, MIME, HTTP 1.1, SMTP…) ; un même <porttype> peut ainsi disposer de plusieurs liaisons.",
+  "reference": "Il lie un portType à un protocole concret (SOAP 1.1, HTTP GET/POST, MIME) ; un portType peut avoir plusieurs liaisons.",
+  "judge_f": 1.0,
+  "judge_c": 1.0,
+  "source": "WSDL.pdf"
+ },
+ {
+  "n": 5,
+  "id": "xml-08",
+  "level": "standard",
+  "question": "Quelles sont les façons de dériver un type simple en XML Schema ?",
+  "answer": "On peut dériver un type simple : - par restriction, c’est‑à‑dire en créant un <xsd:simpleType> qui restreint un type de base (par exemple <xsd:restriction base=\"xsd:decimal\">…). Le cours ne mentionne aucune autre façon de dériver un type simple.",
+  "reference": "Par restriction, par extension, par union et par liste.",
+  "judge_f": 0.6666666666666666,
+  "judge_c": 0.0,
+  "source": "IntroductionXML.pdf"
+ },
+ {
+  "n": 6,
+  "id": "soa-03",
+  "level": "simplifie",
+  "question": "Quel est le rôle d'un ESB (Enterprise Service Bus) ?",
+  "answer": "Un ESB est le point d’entrée vers un service. Il optimise les échanges entre consommateurs et fournisseurs de services. Il assure le routage et la transformation des données. Il gère les transactions, la sécurité et la qualité de service. Il permet une communication simple et standardisée entre applications hétérogènes.",
+  "reference": "C'est le point d'entrée vers un service : il optimise les échanges entre consommateurs et fournisseurs (routage, transformation des données, transactions, sécurité) pour faire communiquer simplement des applications hétérogènes.",
+  "judge_f": 1.0,
+  "judge_c": 1.0,
+  "source": "SOA.pdf"
+ },
+ {
+  "n": 7,
+  "id": "soap-04",
+  "level": "standard",
+  "question": "Quels sont les 4 groupes de codes d'erreur d'un SOAP Fault ?",
+  "answer": "Les quatre groupes de codes d’erreur d’un SOAP Fault sont : - Client : le message n’est pas correctement formé ou il manque des informations. - Server : le serveur est inaccessible ou il y a une erreur de décodage du message. - MustUnderstand : l’élément d’en‑tête n’a pas été compris. - VersionMismatch : le namespace fourni ne permet pas de valider le message.",
+  "reference": "Client, Server, MustUnderstand et VersionMismatch.",
+  "judge_f": 1.0,
+  "judge_c": 1.0,
+  "source": "SOAP.pdf"
+ },
+ {
+  "n": 8,
+  "id": "wsdl-02",
+  "level": "simplifie",
+  "question": "Que décrit l'élément portType d'un document WSDL ?",
+  "answer": "L’élément <portType> décrit un ensemble d’opérations. Chaque opération possède un message d’entrée et des messages de sortie.",
+  "reference": "Un ensemble d'opérations ; chaque opération a zéro ou un message en entrée et zéro ou plusieurs messages de sortie ou de fautes.",
+  "judge_f": 0.3333333333333333,
+  "judge_c": 0.5,
+  "source": "WSDL.pdf"
+ },
+ {
+  "n": 9,
+  "id": "xml-04",
+  "level": "standard",
+  "question": "À quoi servent les espaces de noms en XML ?",
+  "answer": "Les espaces de noms servent à éviter les collisions de noms lorsqu’un document XML contient des éléments ou attributs provenant de plusieurs domaines ; ils introduisent des collections de noms (identifiées par un URI) que l’on peut associer à un préfixe et utiliser pour qualifier les éléments et attributs du document.",
+  "reference": "À gérer les collisions de noms entre vocabulaires : chaque collection de noms est identifiée par un URI, associé à un préfixe.",
+  "judge_f": 1.0,
+  "judge_c": 1.0,
+  "source": "IntroductionXML.pdf"
+ },
+ {
+  "n": 10,
+  "id": "soa-06",
+  "level": "standard",
+  "question": "Qu'est-ce que BPEL ?",
+  "answer": "BPEL (Business Process Execution Language) est une norme de l’OASIS qui permet de décrire des processus « métier » en XML ; elle propose les fonctions basiques d’un langage de programmation (sequence, flow, loop, switch, etc.) et permet d’identifier les instances de processus . Dans une architecture orientée services, BPEL joue le rôle de chef d’orchestre : il orchestre les services métiers .",
+  "reference": "Business Process Execution Language : un standard de l'OASIS qui décrit des processus métier en XML.",
+  "judge_f": 1.0,
+  "judge_c": 1.0,
+  "source": "SOA.pdf"
+ },
+ {
+  "n": 11,
+  "id": "soap-02",
+  "level": "standard",
+  "question": "La balise Header est-elle obligatoire dans un message SOAP ?",
+  "answer": "Non, la balise Header n’est pas obligatoire ; elle est optionnelle dans un message SOAP.",
+  "reference": "Non, elle est optionnelle ; si elle est présente, elle doit être le premier fils de la balise Envelope.",
+  "judge_f": 1.0,
+  "judge_c": 0.5,
+  "source": "SOAP.pdf"
+ },
+ {
+  "n": 12,
+  "id": "wsdl-05",
+  "level": "simplifie",
+  "question": "Qu'est-ce qu'un port dans un document WSDL ?",
+  "answer": "Un port définit un point d’accès, comme une URL, pour un binding. Il spécifie un point d’entrée combinant un binding et une adresse réseau.",
+  "reference": "Un point d'entrée (endpoint) : la combinaison d'un binding et d'une adresse réseau.",
+  "judge_f": 1.0,
+  "judge_c": 1.0,
+  "source": "WSDL.pdf"
+ },
+ {
+  "n": 13,
+  "id": "xml-07",
+  "level": "standard",
+  "question": "Le type d'un attribut en XML Schema peut-il être complexe ?",
+  "answer": "Non. En XML Schema, le type d’un attribut doit être simple ; il ne peut pas être complexe.",
+  "reference": "Non, le type d'un attribut est obligatoirement simple.",
+  "judge_f": 1.0,
+  "judge_c": 1.0,
+  "source": "IntroductionXML.pdf"
+ },
+ {
+  "n": 14,
+  "id": "soap-08",
+  "level": "simplifie",
+  "question": "Que doit contenir un message SOAP lors d'un appel RPC ?",
+  "answer": "Un message SOAP doit indiquer l’adresse du destinataire. Il doit préciser le nom de la méthode à exécuter. Il doit contenir les paramètres à passer à la méthode.",
+  "reference": "L'adresse du destinataire du message, le nom de la méthode à exécuter et les paramètres à passer à la méthode.",
+  "judge_f": 1.0,
+  "judge_c": 1.0,
+  "source": "SOAP.pdf"
+ },
+ {
+  "n": 15,
+  "id": "ws-01",
+  "level": "simplifie",
+  "question": "Selon la définition du W3C, par quoi un service Web est-il identifié ?",
+  "answer": "Un service Web est identifié par un URI.",
+  "reference": "Par un URI ; ses interfaces et liaisons sont définies, décrites et découvertes en XML.",
+  "judge_f": 1.0,
+  "judge_c": 0.5,
+  "source": "Introduction-ServicesWeb.pdf"
+ }
+]

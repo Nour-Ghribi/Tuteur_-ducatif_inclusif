@@ -21,7 +21,7 @@ COURS = Path(__file__).parents[1] / "data" / "raw" / "photosynthese.md"
 def store():
     # query_rewrite=False : les tests n'appellent jamais de vrai LLM, quel que soit le .env.
     settings = Settings(collection=f"test-{uuid.uuid4().hex[:8]}", chunk_size=300, chunk_overlap=50,
-                        query_rewrite=False)
+                        query_rewrite=False, rerank_model="")
     s = VectorStore(settings, client=chromadb.EphemeralClient())
     doc = load_document(COURS)
     s.add(chunk_document(doc, settings.chunk_size, settings.chunk_overlap))
@@ -147,3 +147,23 @@ def test_search_still_works_when_rewriting_fails(store):
         assert tutor._rewrites == {}  # l'échec n'est pas mémorisé : on réessaiera à la prochaine question
     finally:
         store.settings = original
+
+
+class FakeReranker:
+    """Remplace le cross-encoder : préfère les passages qui parlent de respiration."""
+
+    def predict(self, pairs):
+        return [1.0 if "respiration" in text.lower() else 0.0 for _, text in pairs]
+
+
+def test_rerank_reorders_candidates(store):
+    original = store.settings
+    store.settings = original.model_copy(update={"rerank_model": "fake"})
+    store.__dict__["_reranker"] = FakeReranker()
+    try:
+        results = store.search("Qu'est-ce que la plante produit ?", k=2)
+        assert len(results) == 2
+        assert "respiration" in results[0].text.lower()  # remonté par le reranker
+    finally:
+        store.settings = original
+        del store.__dict__["_reranker"]

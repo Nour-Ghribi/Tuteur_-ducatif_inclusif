@@ -43,7 +43,8 @@ Copier `integration/airflow/rag_pipeline.py` à la place de `orchestration/dags/
 | `RAG_QUIZ_QUESTIONS` | questions par document (optionnel) | `5` |
 | `RAG_READING_LEVEL` | `standard` ou `simplifie` (optionnel) | `standard` |
 
-Le modèle d'embedding est téléchargé au premier run (environ 470 Mo) : monter un volume sur
+Le modèle d'embedding (environ 470 Mo) et le reranker (`RERANK_MODEL`, environ 470 Mo,
+utilisé par l'étape d'évaluation) sont téléchargés au premier run : monter un volume sur
 `/home/airflow/.cache/huggingface` évite de le retélécharger.
 
 ## 4. Données d'entrée

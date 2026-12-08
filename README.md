@@ -187,6 +187,29 @@ cherchent sans elle ; si l'appel échoue (quota, réseau), la recherche se fait 
 - **Limite** : le prompt a été ajusté une fois sur ce même jeu de test ; un jeu tenu à l'écart
   confirmerait le gain.
 
+### Reranker : reclasser les meilleurs passages
+
+Après la recherche hybride, un **cross-encoder** local (`RERANK_MODEL=cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`,
+multilingue, ~470 Mo, sur CPU) relit les 20 meilleurs passages avec la question et les reclasse.
+Plus précis que la comparaison d'embeddings (il lit la question et le passage ensemble), mais trop
+lent pour tout le cours : d'où ce second tri.
+
+`tuteur eval --reranker <modèle>`, 8/12/2026, 7 cours, sans appel LLM (reformulations en cache) :
+
+| | Base | + Reformulation | + Reranker | **Les deux** |
+|---|---|---|---|---|
+| Référence (53) : hit@1 / hit@5 / MRR | 0.72 / 0.96 / 0.82 | 0.75 / 0.96 / 0.84 | 0.85 / 1.00 / 0.91 | **0.87 / 1.00 / 0.93** |
+| Reformulées (20) : hit@1 / hit@5 / MRR | 0.60 / 0.85 / 0.69 | 0.65 / 0.90 / 0.73 | 0.50 / 0.85 / 0.65 | **0.65 / 0.95 / 0.77** |
+
+- **Les deux ensemble : meilleur sur toutes les mesures.** Les 2 questions de référence que la
+  recherche ratait (types d'opérations WSDL, dérivations de types XML) sont maintenant trouvées.
+- **Le reranker seul fait reculer les questions d'élève** (hit@1 0.60 → 0.50) : il lisait la question
+  d'élève, sans les mots du cours. Il lit maintenant la question **suivie de sa reformulation**.
+- **Coût** : environ 1,7 s de plus par recherche sur CPU (56 ms → 1,7 s), mesuré sur une question.
+  `RERANK_MODEL=` (vide) le désactive.
+- **Limite** : deux façons de faire lire la question au reranker ont été essayées sur ce jeu de test
+  et la meilleure retenue ; un jeu tenu à l'écart confirmerait le gain.
+
 ### Évaluation complète sur le jeu agrandi (v5, passages de 1 200)
 
 `tuteur eval --prompts 5 --recherche hybride --label prompts-v5-hybride-1200`, 8/12/2026 :
