@@ -59,6 +59,7 @@ describe("application shell", () => {
     window.history.replaceState(null, "", "/");
   });
   afterEach(() => {
+    vi.restoreAllMocks();
     fetchMock.mockReset();
     vi.unstubAllGlobals();
   });
@@ -332,6 +333,67 @@ describe("application shell", () => {
     const mail = screen.getByRole("link", { name: "Envoyer par e-mail" });
     expect(mail.getAttribute("href")).toMatch(/^mailto:lea%40example\.org\?subject=/);
     expect(decodeURIComponent(mail.getAttribute("href")!)).toContain(link.value);
+  });
+
+  it("lets a teacher rename a class, move a student to another class and delete a class", async () => {
+    const user = userEvent.setup();
+    const LEA = { id: "u-lea", display_name: "Léa", email: "lea@example.org", joined_at: "2026-12-01T10:00:00Z" };
+    let classes = [
+      { ...CLASS, student_count: 1 },
+      { ...CLASS, id: "class-2", name: "5e B" },
+    ];
+    let members: Record<string, unknown[]> = { "class-1": [LEA], "class-2": [] };
+    fetchMock.mockImplementation(
+      server({
+        "GET /auth/me": TEACHER,
+        "GET /classes": () => json(classes),
+        "GET /classes/class-1/students": () => json(members["class-1"]),
+        "GET /classes/class-2/students": () => json(members["class-2"]),
+        "GET /classes/class-1/invitations": [],
+        "GET /classes/class-2/invitations": [],
+        "PATCH /classes/class-1": (body: unknown) => {
+          classes = classes.map((c) => (c.id === "class-1" ? { ...c, ...(body as object) } : c));
+          return json(classes[0]);
+        },
+        "POST /classes/class-1/students/u-lea/move": () => {
+          members = { "class-1": [], "class-2": [LEA] };
+          classes = classes.map((c) => ({ ...c, student_count: c.id === "class-2" ? 1 : 0 }));
+          return json(null, 204);
+        },
+        "DELETE /classes/class-1": () => {
+          classes = classes.filter((c) => c.id !== "class-1");
+          return json(null, 204);
+        },
+      }),
+    );
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(<App />);
+
+    // rename
+    await user.click(await screen.findByRole("button", { name: "Renommer" }));
+    const nameField = screen.getByLabelText("Nouveau nom de la classe");
+    await user.clear(nameField);
+    await user.type(nameField, "5e A — Sciences");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(await screen.findByRole("heading", { level: 2, name: "5e A — Sciences" })).toBeInTheDocument();
+    expect(JSON.parse(callsTo(fetchMock, "PATCH", "/classes/class-1")[0][1].body)).toEqual({ name: "5e A — Sciences" });
+
+    // move Léa to 5e B
+    await user.click(await screen.findByRole("button", { name: "Changer Léa de classe" }));
+    await user.selectOptions(screen.getByLabelText("Nouvelle classe pour Léa"), "class-2");
+    await user.click(screen.getByRole("button", { name: "Déplacer" }));
+    expect(await screen.findByText("Léa a rejoint la classe « 5e B ».")).toBeInTheDocument();
+    expect(JSON.parse(callsTo(fetchMock, "POST", "/classes/class-1/students/u-lea/move")[0][1].body)).toEqual({
+      class_id: "class-2",
+    });
+    expect(screen.getByText("Aucun élève pour l'instant.", { exact: false })).toBeInTheDocument();
+
+    // delete: the remaining class is shown
+    await user.click(screen.getByRole("button", { name: "Supprimer la classe" }));
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("gardent leur compte"));
+    expect(await screen.findByText("La classe « 5e A — Sciences » a été supprimée.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "5e B" })).toBeInTheDocument();
+    expect(screen.getByText("Léa")).toBeInTheDocument();
   });
 
   it("requests the class report for one of the teacher's classes and a period only", async () => {

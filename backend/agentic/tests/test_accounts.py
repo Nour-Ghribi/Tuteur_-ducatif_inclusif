@@ -259,6 +259,90 @@ def test_teachers_only_see_their_own_classes(teacher_with_class, make_app):
     assert invite.status_code == 404
 
 
+def _student_in(teacher: TestClient, make_app, class_id: str, email: str) -> tuple[TestClient, str]:
+    token = teacher.post(f"/api/v1/classes/{class_id}/invitations", json={"email": email}).json()[
+        "token"
+    ]
+    student = make_app()
+    user = register(student, email, invitation_token=token).json()
+    return student, user["id"]
+
+
+def test_a_teacher_renames_a_class(teacher_with_class):
+    teacher, school_class = teacher_with_class
+    renamed = teacher.patch(f"/api/v1/classes/{school_class['id']}", json={"name": "  5e B  "})
+    assert renamed.status_code == 200 and renamed.json()["name"] == "5e B"
+    assert [c["name"] for c in teacher.get("/api/v1/classes").json()] == ["5e B"]
+    assert (
+        teacher.patch(f"/api/v1/classes/{school_class['id']}", json={"name": " "}).status_code
+        == 422
+    )
+
+
+def test_deleting_a_class_keeps_the_student_accounts(teacher_with_class, make_app):
+    teacher, school_class = teacher_with_class
+    student, _ = _student_in(teacher, make_app, school_class["id"], "lea@example.org")
+    pending = teacher.post(
+        f"/api/v1/classes/{school_class['id']}/invitations", json={"email": "max@example.org"}
+    ).json()["token"]
+
+    assert teacher.delete(f"/api/v1/classes/{school_class['id']}").status_code == 204
+    assert teacher.get("/api/v1/classes").json() == []
+    assert teacher.get(f"/api/v1/classes/{school_class['id']}/students").status_code == 404
+    # the student still has an account, but no class; the pending link no longer works
+    assert student.get("/api/v1/auth/me").status_code == 200
+    assert student.get("/api/v1/classes").json() == []
+    assert student.get(f"/api/v1/invitations/{pending}").status_code == 404
+
+
+def test_a_teacher_moves_a_student_to_another_of_their_classes(teacher_with_class, make_app):
+    teacher, first = teacher_with_class
+    second = teacher.post("/api/v1/classes", json={"name": "5e B"}).json()
+    student, student_id = _student_in(teacher, make_app, first["id"], "lea@example.org")
+
+    moved = teacher.post(
+        f"/api/v1/classes/{first['id']}/students/{student_id}/move", json={"class_id": second["id"]}
+    )
+    assert moved.status_code == 204
+    assert teacher.get(f"/api/v1/classes/{first['id']}/students").json() == []
+    assert [s["id"] for s in teacher.get(f"/api/v1/classes/{second['id']}/students").json()] == [
+        student_id
+    ]
+    assert [c["name"] for c in student.get("/api/v1/classes").json()] == ["5e B"]
+
+
+def test_class_changes_are_limited_to_the_teachers_own_classes(teacher_with_class, make_app):
+    teacher, school_class = teacher_with_class
+    _, student_id = _student_in(teacher, make_app, school_class["id"], "lea@example.org")
+    other = make_app()
+    register(other, "other@example.org", role="teacher")
+    their_class = other.post("/api/v1/classes", json={"name": "Autre"}).json()
+    class_path = f"/api/v1/classes/{school_class['id']}"
+
+    assert other.patch(class_path, json={"name": "pris"}).status_code == 404
+    assert other.delete(class_path).status_code == 404
+    # neither out of someone else's class, nor into it
+    assert (
+        other.post(
+            f"{class_path}/students/{student_id}/move", json={"class_id": their_class["id"]}
+        ).status_code
+        == 404
+    )
+    assert (
+        teacher.post(
+            f"{class_path}/students/{student_id}/move", json={"class_id": their_class["id"]}
+        ).status_code
+        == 404
+    )
+    assert teacher.get(f"{class_path}/students").json()[0]["id"] == student_id
+    assert teacher.get("/api/v1/classes").json()[0]["name"] == "5e A"
+
+    student = make_app()
+    register(student, "eleve@example.org")
+    assert student.patch(class_path, json={"name": "x"}).status_code in (403, 404)
+    assert student.delete(class_path).status_code in (403, 404)
+
+
 def test_students_cannot_create_classes_or_invite(client):
     register(client, "oscar@example.org")
     assert client.post("/api/v1/classes", json={"name": "hack"}).status_code == 403

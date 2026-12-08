@@ -357,6 +357,22 @@ export const fr = {
   "classes.new_title": "Nouvelle classe",
   "classes.count": "{count} élève(s)",
   "classes.empty_students_hint": "Invite tes élèves avec le formulaire ci-contre.",
+  "classes.actions": "Actions sur la classe",
+  "classes.rename": "Renommer",
+  "classes.rename_label": "Nouveau nom de la classe",
+  "classes.save": "Enregistrer",
+  "classes.cancel": "Annuler",
+  "classes.renamed": "La classe a été renommée.",
+  "classes.delete": "Supprimer la classe",
+  "classes.delete_confirm": "Supprimer la classe « {name} » ? Les élèves gardent leur compte mais quittent la classe, et les invitations en attente sont annulées.",
+  "classes.deleted": "La classe « {name} » a été supprimée.",
+  "classes.removed": "{name} a été retiré·e de la classe.",
+  "classes.move": "Changer {name} de classe",
+  "classes.move_short": "Déplacer",
+  "classes.move_to": "Nouvelle classe pour {name}",
+  "classes.moved": "{name} a rejoint la classe « {class} ».",
+  "classes.search": "Rechercher un élève",
+  "classes.no_match": "Aucun élève ne correspond à cette recherche.",
 } as const;
 
 export type MessageKey = keyof typeof fr;

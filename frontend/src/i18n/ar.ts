@@ -336,6 +336,22 @@ export const ar = {
   "classes.new_title": "قسم جديد",
   "classes.count": "{count} تلميذ",
   "classes.empty_students_hint": "ادعُ تلاميذك باستخدام النموذج المجاور.",
+  "classes.actions": "إجراءات القسم",
+  "classes.rename": "إعادة التسمية",
+  "classes.rename_label": "الاسم الجديد للقسم",
+  "classes.save": "حفظ",
+  "classes.cancel": "إلغاء",
+  "classes.renamed": "تمت إعادة تسمية القسم.",
+  "classes.delete": "حذف القسم",
+  "classes.delete_confirm": "هل تريد حذف القسم «{name}»؟ يحتفظ التلاميذ بحساباتهم لكنهم يغادرون القسم، وتُلغى الدعوات المعلّقة.",
+  "classes.deleted": "تم حذف القسم «{name}».",
+  "classes.removed": "تمت إزالة {name} من القسم.",
+  "classes.move": "نقل {name} إلى قسم آخر",
+  "classes.move_short": "نقل",
+  "classes.move_to": "القسم الجديد لـ {name}",
+  "classes.moved": "انضم {name} إلى القسم «{class}».",
+  "classes.search": "البحث عن تلميذ",
+  "classes.no_match": "لا يوجد تلميذ يطابق هذا البحث.",
 } as const;
 
 export type ArMessageKey = keyof typeof ar;

@@ -61,6 +61,10 @@ const post = async (path: string, body?: unknown): Promise<unknown> => {
   return response.status === 204 ? undefined : response.json();
 };
 const get = async (path: string): Promise<unknown> => (await call(path)).json();
+const patch = async (path: string, body: unknown): Promise<unknown> => {
+  const response = await call(path, { method: "PATCH", body: JSON.stringify(body) });
+  return response.status === 204 ? undefined : response.json();
+};
 const del = async (path: string): Promise<void> => {
   await call(path, { method: "DELETE" });
 };
@@ -164,6 +168,12 @@ export const api = {
   listClasses: async (): Promise<SchoolClass[]> => (await get("/classes")) as SchoolClass[],
   createClass: async (name: string): Promise<SchoolClass> =>
     (await post("/classes", { name })) as SchoolClass,
+  renameClass: async (classId: string, name: string): Promise<SchoolClass> =>
+    (await patch(`/classes/${seg(classId)}`, { name })) as SchoolClass,
+  deleteClass: (classId: string): Promise<void> => del(`/classes/${seg(classId)}`),
+  moveStudent: async (classId: string, studentId: string, targetClassId: string): Promise<void> => {
+    await post(`/classes/${seg(classId)}/students/${seg(studentId)}/move`, { class_id: targetClassId });
+  },
   classStudents: async (classId: string): Promise<Student[]> =>
     (await get(`/classes/${seg(classId)}/students`)) as Student[],
   removeStudent: (classId: string, studentId: string): Promise<void> =>

@@ -234,6 +234,37 @@ class AccountService:
                 )
             return [self._class_out(session, c) for c in session.scalars(query).all()]
 
+    def rename_class(self, principal: Principal, class_id: str, name: str) -> ClassOut:
+        with self._db.session() as session:
+            school_class = self._own_class(session, principal, class_id)
+            school_class.name = name
+            session.flush()
+            return self._class_out(session, school_class)
+
+    def delete_class(self, principal: Principal, class_id: str) -> None:
+        """Deletes the class, its memberships and its invitations; student accounts are kept."""
+        with self._db.session() as session:
+            school_class = self._own_class(session, principal, class_id)
+            session.execute(delete(Invitation).where(Invitation.class_id == class_id))
+            session.execute(delete(ClassMember).where(ClassMember.class_id == class_id))
+            session.delete(school_class)
+
+    def move_student(
+        self, principal: Principal, class_id: str, student_id: str, target_class_id: str
+    ) -> None:
+        """Moves a student between two classes of the same teacher, in one transaction."""
+        with self._db.session() as session:
+            self._own_class(session, principal, class_id)
+            self._own_class(session, principal, target_class_id)
+            membership = session.get(ClassMember, (class_id, student_id))
+            if membership is None:
+                raise NotFound("Unknown student.")
+            if target_class_id == class_id:
+                return
+            if session.get(ClassMember, (target_class_id, student_id)) is None:
+                session.add(ClassMember(class_id=target_class_id, student_id=student_id))
+            session.delete(membership)
+
     def class_students(self, principal: Principal, class_id: str) -> list[StudentOut]:
         with self._db.session() as session:
             self._own_class(session, principal, class_id)

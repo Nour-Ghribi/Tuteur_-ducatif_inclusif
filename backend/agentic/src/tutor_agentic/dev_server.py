@@ -40,7 +40,7 @@ def create_dev_app(settings: Settings | None = None, tutor=None) -> FastAPI:
         CORSMiddleware,
         allow_origins=DEV_ORIGINS,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Content-Type", "Accept", "Authorization", "X-Requested-With"],
     )
     mount_tutor_api(app, service, settings)

@@ -1080,9 +1080,10 @@ main.auth-card {
   margin: 0;
   font-size: 0.88rem;
 }
-.list-row .row-actions {
+.row-actions {
   display: flex;
-  gap: 0.4rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 .plain-list > li {
   display: flex;
@@ -1097,6 +1098,7 @@ main.auth-card {
   border-bottom: none;
 }
 .person {
+  flex: 1 1 16rem;
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -1187,6 +1189,64 @@ main.auth-card {
 .link-box input {
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-size: 0.85rem;
+}
+
+.detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.detail-header h2 {
+  margin: 0;
+}
+.detail-header .rename-form {
+  flex: 1 1 100%;
+}
+.person small {
+  overflow-wrap: anywhere;
+}
+.rename-form,
+.move-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.rename-form .field,
+.move-form .field {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+.move-form {
+  flex-basis: 100%;
+  padding: 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.search-field {
+  position: relative;
+}
+.search-field svg {
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.search-field input {
+  padding-inline-start: 2.4rem;
+}
+input[type="search"] {
+  width: 100%;
+  min-height: 44px;
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-sm);
 }
 
 /* --- report pages, progress -------------------------------------------------------------------- */

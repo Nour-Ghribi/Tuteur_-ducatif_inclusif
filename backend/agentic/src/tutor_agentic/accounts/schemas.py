@@ -52,8 +52,21 @@ class UserOut(StrictModel):
     created_at: datetime
 
 
+ClassName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+
 class ClassCreate(StrictModel):
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    name: ClassName
+
+
+class ClassUpdate(StrictModel):
+    name: ClassName
+
+
+class StudentMove(StrictModel):
+    """Moves a student to another class of the same teacher."""
+
+    class_id: Annotated[str, StringConstraints(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
 
 
 class ClassOut(StrictModel):

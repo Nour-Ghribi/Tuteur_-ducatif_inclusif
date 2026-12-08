@@ -336,6 +336,22 @@ export const en = {
   "classes.new_title": "New class",
   "classes.count": "{count} student(s)",
   "classes.empty_students_hint": "Invite your students with the form next to this list.",
+  "classes.actions": "Class actions",
+  "classes.rename": "Rename",
+  "classes.rename_label": "New class name",
+  "classes.save": "Save",
+  "classes.cancel": "Cancel",
+  "classes.renamed": "The class has been renamed.",
+  "classes.delete": "Delete class",
+  "classes.delete_confirm": "Delete the class \"{name}\"? Students keep their accounts but leave the class, and pending invitations are cancelled.",
+  "classes.deleted": "The class \"{name}\" has been deleted.",
+  "classes.removed": "{name} has been removed from the class.",
+  "classes.move": "Move {name} to another class",
+  "classes.move_short": "Move",
+  "classes.move_to": "New class for {name}",
+  "classes.moved": "{name} joined the class \"{class}\".",
+  "classes.search": "Search for a student",
+  "classes.no_match": "No student matches this search.",
 } as const;
 
 export type EnMessageKey = keyof typeof en;

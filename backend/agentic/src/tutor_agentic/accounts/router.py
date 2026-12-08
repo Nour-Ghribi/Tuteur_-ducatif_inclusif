@@ -37,6 +37,8 @@ from ..http_auth import (
 from ..schemas.responses import ErrorResponse
 from .schemas import (
     ClassCreate,
+    ClassUpdate,
+    StudentMove,
     ClassOut,
     ConversationDetail,
     ConversationSummary,
@@ -119,6 +121,26 @@ def create_accounts_router(
     )
     def create_class(body: ClassCreate, principal: CurrentPrincipal) -> ClassOut:
         return accounts.create_class(principal, body.name)
+
+    @router.patch("/classes/{class_id}", response_model=ClassOut, tags=["classes"])
+    def rename_class(class_id: Id, body: ClassUpdate, principal: CurrentPrincipal) -> ClassOut:
+        return accounts.rename_class(principal, class_id, body.name)
+
+    @router.delete(
+        "/classes/{class_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["classes"]
+    )
+    def delete_class(class_id: Id, principal: CurrentPrincipal) -> None:
+        accounts.delete_class(principal, class_id)
+
+    @router.post(
+        "/classes/{class_id}/students/{student_id}/move",
+        status_code=status.HTTP_204_NO_CONTENT,
+        tags=["classes"],
+    )
+    def move_student(
+        class_id: Id, student_id: Id, body: StudentMove, principal: CurrentPrincipal
+    ) -> None:
+        accounts.move_student(principal, class_id, student_id, body.class_id)
 
     @router.get("/classes/{class_id}/students", response_model=list[StudentOut], tags=["classes"])
     def class_students(class_id: Id, principal: CurrentPrincipal) -> list[StudentOut]:
