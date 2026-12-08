@@ -252,7 +252,12 @@ mélangés) notées à la main, sans voir les notes du juge (`eval/runs/judge-ch
   que le cours dit « zéro ou un »), et une réponse hors sujet mais fidèle, que le juge a bien
   pénalisée en exactitude et non en fidélité.
 - Le juge n'est donc pas complaisant ; il est plutôt plus strict qu'un humain sur les détails.
-- Limites : 15 réponses, une seule personne. Exactitude : comparaison à venir.
+- **Exactitude : accord sur 9 réponses sur 14 (64 %)**, le juge étant toujours le plus strict. Sur
+  3 désaccords il a clairement raison (réponses incomplètes ou fausses) ; sur 2, il pénalise une
+  réponse juste parce que la **réponse de référence contient plus que ce que la question demande**
+  (« premier fils de Envelope », « interfaces décrites en XML »). Leçon : écrire des réponses de
+  référence limitées à la question, sinon l'exactitude est sous-estimée.
+- Limites : 15 réponses, une seule personne.
 
 ### Mode simplifié sans exemples inventés (snapshot v4)
 
