@@ -240,6 +240,20 @@ Ce que montrent les réponses qui perdent des points :
   devient « un message d'entrée ».
 - **Bonne page** : avec 43 questions PDF au lieu de 6, la mesure devient fiable (0.93).
 
+### Le juge est-il fiable ? Vérification humaine
+
+15 réponses sur les cours SOA (10 jugées parfaites par le juge, 5 pénalisées, standard et FALC
+mélangés) notées à la main, sans voir les notes du juge (`eval/runs/judge-check/`), 8/12/2026.
+
+- **Fidélité au cours : accord sur 12 réponses sur 15 (80 %).** Moyennes : humain 0.97, juge 0.93.
+- **Dans les 3 désaccords, la relecture du cours donne raison au juge** : deux affirmations fausses
+  qu'un lecteur laisse passer (« le cours ne mentionne aucune autre façon de dériver un type
+  simple », alors qu'il en liste quatre ; « chaque opération possède un message d'entrée », alors
+  que le cours dit « zéro ou un »), et une réponse hors sujet mais fidèle, que le juge a bien
+  pénalisée en exactitude et non en fidélité.
+- Le juge n'est donc pas complaisant ; il est plutôt plus strict qu'un humain sur les détails.
+- Limites : 15 réponses, une seule personne. Exactitude : comparaison à venir.
+
 ### Mode simplifié sans exemples inventés (snapshot v4)
 
 La consigne « termine par un exemple concret » (styles v2) poussait le modèle à inventer des exemples
