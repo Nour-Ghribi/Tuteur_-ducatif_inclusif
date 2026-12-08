@@ -13,8 +13,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tutor_agentic.config import Settings
+from tutor_agentic.courses import CourseService
 from tutor_agentic.courses.extract import ExtractionError, extract_pages
+from tutor_agentic.courses.structure import asked_section, in_section, outline
 from tutor_agentic.courses.text import bm25_rank, is_generic_request, query_tokens, split_text
+from tutor_agentic.db.database import Database
 from tutor_agentic.dev_server import create_dev_app
 
 from .fake_tutor import FakeLLM
@@ -131,6 +134,7 @@ def make_app(tmp_path: Path) -> Callable[..., TestClient]:
 
     factory.files_dir = tmp_path / "files"  # type: ignore[attr-defined]
     factory.settings = settings  # type: ignore[attr-defined]
+    factory.courses = CourseService(Database(settings.database_url), settings)  # type: ignore[attr-defined]
     return factory
 
 
@@ -477,3 +481,99 @@ async def test_the_module_writes_from_the_course_passages_only(adapter_kwargs):
     text = json.dumps(response.content.model_dump(), ensure_ascii=False)
     assert "[p. 2]" in text and "[p. 0]" not in text  # pageless files show no fake page
     assert response.model_id == "fake-llm"
+
+
+# --- textbooks: chapters, front matter, and requests that continue the conversation ---------
+
+# One page per section, as in a printed textbook (plain ASCII: the test PDF uses a base font).
+TEXTBOOK = [
+    "SCIENCES DE LA VIE ET DE LA TERRE. Manuel de 4e annee, Centre National Pedagogique.",
+    "Tous droits reserves. Remerciements aux evaluateurs et aux inspecteurs du programme.",
+    "PREFACE. Ce manuel est concu comme un outil d'apprentissage destine a l'eleve.",
+    "Theme 1 REPRODUCTION HUMAINE. Chapitre 1 La fonction reproductrice chez l'homme.",
+    "Le testicule produit les spermatozoides dans les tubes seminiferes par la spermatogenese.",
+    "La testosterone, secretee par les cellules de Leydig, entretient les caracteres sexuels.",
+    "Theme 1 Chapitre 2 La fonction reproductrice chez la femme et le cycle ovarien.",
+    "L'ovaire libere un ovocyte a chaque cycle ; les follicules secretent les oestrogenes.",
+    "Comme on l'a vu au Chapitre 1, les hormones controlent les gonades.",
+    "Theme 2 GENETIQUE. Chapitre 1 Le brassage de l'information genetique.",
+    "Le crossing-over pendant la meiose separe des genes lies et produit des recombines.",
+]
+
+
+def test_the_outline_of_a_textbook_is_read_from_its_headings():
+    places = outline(TEXTBOOK)
+    assert [p.front for p in places[:4]] == [True, True, True, False]
+    assert [(p.theme, p.chapter) for p in places[3:]] == [
+        (1, 1),
+        (1, 1),
+        (1, 1),
+        (1, 2),
+        (1, 2),
+        (1, 2),  # "as seen in Chapitre 1" does not go back to chapter 1
+        (2, 1),
+        (2, 1),
+    ]
+    assert asked_section("juste le premier chapitre stp") == (None, 1)
+    assert asked_section("quiz sur le chap. 2") == (None, 2)
+    assert asked_section("flashcards du thème 2, chapitre 1") == (2, 1)
+    assert asked_section("Fais un quiz") == (None, None)
+    # "the first chapter" of a textbook is chapter 1 of its first theme
+    assert in_section(places, None, 1) == [3, 4, 5]
+    assert in_section(places, 2, 1) == [9, 10]
+
+
+def _textbook_course(teacher, course):
+    upload(teacher, f"/courses/{course['id']}/documents", "manuel.pdf", make_pdf(TEXTBOOK))
+
+
+def _texts(passages) -> str:
+    return " ".join(p.text for p in passages)
+
+
+def test_a_chapter_is_searched_alone_and_the_cover_never(setup, make_app):
+    teacher, _, _, _, course = setup
+    _textbook_course(teacher, course)
+    service = make_app.courses
+
+    chapter = service.search(
+        "Fais un quiz sur le premier chapitre",
+        course_id=course["id"],
+        conversation_id=None,
+        top_k=5,
+    )
+    assert "testicule" in _texts(chapter) and "ovaire" not in _texts(chapter)
+    assert "PREFACE" not in _texts(chapter)
+
+    overview = service.search(
+        "La photosynthèse", course_id=course["id"], conversation_id=None, top_k=20
+    )  # only the course title: an overview of the lessons
+    assert "Tous droits" not in _texts(overview) and "PREFACE" not in _texts(overview)
+    assert "crossing-over" in _texts(overview)
+
+
+def test_a_request_without_subject_continues_the_conversation(setup, make_app):
+    teacher, student, _, _, course = setup
+    _textbook_course(teacher, course)
+    first = student.post(
+        f"{API}/tutor/experiences",
+        json={"message": "Explique le premier chapitre du thème 2", "course_id": course["id"]},
+    ).json()
+    service = make_app.courses
+    assert service.previous_subject(first["conversation_id"]) == (
+        "Explique le premier chapitre du thème 2"
+    )
+
+    quiz = student.post(
+        f"{API}/tutor/experiences",
+        json={
+            "message": "Quiz",
+            "requested_format": "quiz",
+            "course_id": course["id"],
+            "conversation_id": first["conversation_id"],
+        },
+    )
+    assert quiz.status_code == 200, quiz.text
+    text = json.dumps(quiz.json()["ui"], ensure_ascii=False)
+    assert "crossing-over" in text or "meiose" in text
+    assert "testicule" not in text

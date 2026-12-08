@@ -441,6 +441,20 @@ describe("application shell", () => {
     expect(await screen.findByText("Ton adresse : lea@example.org")).toBeInTheDocument();
   });
 
+  it("sends a format chosen with a chip alone, without typing", async () => {
+    const user = userEvent.setup();
+    signedInStudent({ "POST /tutor/experiences": fixtures.flashcards });
+    render(<App />);
+    const send = await screen.findByRole("button", { name: "Envoyer" });
+    expect(send).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Quiz" }));
+    expect(send).toBeEnabled();
+    await user.click(send);
+    await waitFor(() => expect(callsTo(fetchMock, "POST", "/tutor/experiences")).toHaveLength(1));
+    const body = JSON.parse(callsTo(fetchMock, "POST", "/tutor/experiences")[0][1].body);
+    expect(body).toMatchObject({ message: "Quiz", requested_format: "quiz" });
+  });
+
   it("lets a teacher create a course in a class and upload its documents", async () => {
     const user = userEvent.setup();
     let courses: unknown[] = [];

@@ -448,15 +448,22 @@ class TutorService:
             self._courses.check_course_access(principal, course_id)
 
     def _with_course_topic(self, request: ExperienceRequest) -> ExperienceRequest:
-        """"Fais une carte mentale" on a class course: the subject is the course itself."""
+        """A request without a subject ("quiz", "fais une carte mentale") on a class course.
+
+        It continues the conversation: its subject is the last one the student named ("… sur le
+        premier chapitre"). In a new conversation, the subject is the course itself.
+        """
         if self._courses is None or request.topic:
             return request
         from .courses.text import is_generic_request
 
         if not is_generic_request(request.message):
             return request
-        title = self._courses.course_title(request.course_id)
-        return request.model_copy(update={"topic": title[:200]}) if title else request
+        subject = None
+        if request.conversation_id is not None:
+            subject = self._courses.previous_subject(request.conversation_id)
+        subject = subject or self._courses.course_title(request.course_id)
+        return request.model_copy(update={"topic": subject[:200]}) if subject else request
 
     def _retrieval_scope(self, conversation_id: str | None):
         """Lets retrieval search the files attached to this conversation (already checked)."""

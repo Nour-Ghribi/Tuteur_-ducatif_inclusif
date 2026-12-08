@@ -214,12 +214,15 @@ export function StudentPage({ userName, initialCourseId, conversationId, onConve
     [preferences],
   );
 
+  const canSend = message.trim() !== "" || format !== "";
+
   async function onSubmit(event?: FormEvent) {
     event?.preventDefault();
-    if (busy || loading || !message.trim()) return;
+    if (busy || loading || !canSend) return;
     setBusy(true);
     setError(null);
-    const sent = message;
+    // a format chip alone is a complete request ("Quiz"): the tutor continues on the subject
+    const sent = message.trim() || t(`format.${format}` as MessageKey);
     try {
       const response = await api.createExperience({
         message: sent,
@@ -418,7 +421,7 @@ export function StudentPage({ userName, initialCourseId, conversationId, onConve
             onKeyDown={onMessageKey}
             placeholder={t("form.message.placeholder")}
             aria-describedby={hintId}
-            required
+            required={format === ""}
             maxLength={2000}
             rows={2}
           />
@@ -461,7 +464,7 @@ export function StudentPage({ userName, initialCourseId, conversationId, onConve
               <SlidersHorizontal aria-hidden="true" size={18} />
               {t("learn.options")}
             </button>
-            <button type="submit" className="send-button" disabled={busy || loading || !message.trim()}>
+            <button type="submit" className="send-button" disabled={busy || loading || !canSend}>
               <SendHorizontal aria-hidden="true" size={18} />
               {busy ? t("form.sending") : t("form.send")}
             </button>

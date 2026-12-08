@@ -31,6 +31,7 @@ from ..db.models import (
     Course,
     CourseChunk,
     CourseDocument,
+    Message,
     SchoolClass,
     utc_now,
 )
@@ -44,9 +45,12 @@ from .schemas import (
     CourseUpdate,
     DocumentOut,
 )
-from .text import bm25_rank, split_text
+from .structure import Place, asked_section, in_section, outline
+from .text import bm25_rank, is_generic_request, query_tokens, split_text, tokenize
 
 MAX_COURSES_PER_CLASS = 100
+# Passages shorter than this (a page number, a figure caption) are not lesson material.
+_MIN_TOKENS = 5
 MAX_DOCUMENTS_PER_COURSE = 100
 MAX_ATTACHMENTS_PER_CONVERSATION = 10
 
@@ -291,8 +295,11 @@ class CourseService:
         """Best passages of the course and of the conversation's attachments.
 
         Callers have checked access already (the tutor service does, before the workflow runs).
-        A request with no matching word ("make me a quiz") gets passages spread over the whole
-        material, so generic requests work on the course rather than on nothing.
+        - A request naming a part of a textbook ("le premier chapitre", "thème 2") is searched in
+          that part only; the files attached to the conversation are always searched too.
+        - The cover, credits, preface and contents are left out, as are near-empty passages.
+        - A request with no subject of its own ("fais un quiz", or only the course title) gets
+          passages spread over the part or the whole course, so it works on the material.
         """
         with self._db.session() as session:
             scopes = []
@@ -302,23 +309,60 @@ class CourseService:
                 scopes.append(CourseDocument.conversation_id == conversation_id)
             if not scopes:
                 return []
+            course = session.get(Course, course_id) if course_id is not None else None
+            title = course.title if course is not None else ""
 
             rows = session.execute(
-                select(CourseChunk.id, CourseChunk.document_id, CourseChunk.page, CourseChunk.text)
+                select(
+                    CourseChunk.id,
+                    CourseChunk.document_id,
+                    CourseChunk.page,
+                    CourseChunk.text,
+                    CourseDocument.conversation_id,
+                )
                 .join(CourseDocument, CourseDocument.id == CourseChunk.document_id)
                 .where(or_(*scopes))
                 .order_by(CourseDocument.created_at, CourseChunk.ordinal)
             ).all()
         if not rows:
             return []
-        scores = bm25_rank(query, [r.text for r in rows])
-        ranked = sorted(range(len(rows)), key=lambda i: (-scores[i], i))
-        if scores[ranked[0]] <= 0:
-            ranked = _spread(len(rows), top_k)  # nothing matches: an overview of the material
+
+        places = _outlines(rows)
+        attached = [i for i, r in enumerate(rows) if r.conversation_id is not None]
+        material = [
+            i
+            for i, r in enumerate(rows)
+            if r.conversation_id is None and len(tokenize(r.text)) >= _MIN_TOKENS
+        ]
+        lesson = [i for i in material if not places[i].front] or material
+        section = set(in_section(places, *asked_section(query)))
+        pool = [i for i in lesson if i in section] or lesson
+        pool = pool + attached or list(range(len(rows)))
+
+        subject = set(query_tokens(query)) - set(query_tokens(title))
+        scores = dict.fromkeys(pool, 0.0)
+        if subject:
+            scores = dict(
+                zip(pool, bm25_rank(" ".join(subject), [rows[i].text for i in pool]), strict=True)
+            )
+        ranked = [i for i in sorted(pool, key=lambda i: (-scores[i], i)) if scores[i] > 0]
+        if not ranked:  # no subject, or nothing matches it: an overview of that material
+            ranked = [pool[j] for j in _spread(len(pool), top_k)]
         return [
             Passage(rows[i].document_id, rows[i].id, rows[i].page, rows[i].text, scores[i])
             for i in ranked[:top_k]
         ]
+
+    def previous_subject(self, conversation_id: str) -> str | None:
+        """The last request of the conversation that named a subject ("…premier chapitre")."""
+        with self._db.session() as session:
+            texts = session.scalars(
+                select(Message.user_text)
+                .where(Message.conversation_id == conversation_id, Message.user_text.is_not(None))
+                .order_by(Message.id.desc())
+                .limit(20)
+            ).all()
+        return next((t for t in texts if t and not is_generic_request(t)), None)
 
     # --- internals -----------------------------------------------------------------------------
 
@@ -478,3 +522,14 @@ def _spread(total: int, count: int) -> list[int]:
         return list(range(total))
     step = total / count
     return sorted({int(i * step) for i in range(count)})
+
+
+def _outlines(rows) -> list[Place]:
+    """The place of every passage, each document outlined on its own (rows are in reading order)."""
+    places: list[Place] = []
+    start = 0
+    for end in range(1, len(rows) + 1):
+        if end == len(rows) or rows[end].document_id != rows[start].document_id:
+            places.extend(outline([r.text for r in rows[start:end]]))
+            start = end
+    return places

@@ -129,93 +129,18 @@ _STOPWORDS = frozenset(
 # "make me a quiz", "donne-moi des flashcards". A query is cleared of them before searching, so
 # "carte mentale" does not pull the passages about genetic maps.
 _INSTRUCTION_WORDS = frozenset(
-    [
-        "carte",
-        "cartes",
-        "mentale",
-        "mentales",
-        "mind",
-        "map",
-        "maps",
-        "quiz",
-        "quizz",
-        "qcm",
-        "questions",
-        "question",
-        "flashcard",
-        "flashcards",
-        "fiche",
-        "fiches",
-        "revision",
-        "reviser",
-        "resume",
-        "resumer",
-        "synthese",
-        "notion",
-        "notions",
-        "cle",
-        "cles",
-        "cles",
-        "concept",
-        "concepts",
-        "explication",
-        "expliquer",
-        "explique",
-        "etape",
-        "etapes",
-        "comparaison",
-        "comparer",
-        "compare",
-        "tableau",
-        "exercice",
-        "exercices",
-        "entrainement",
-        "entrainer",
-        "donne",
-        "donner",
-        "genere",
-        "generer",
-        "cree",
-        "creer",
-        "propose",
-        "proposer",
-        "veux",
-        "voudrais",
-        "aimerais",
-        "aide",
-        "aider",
-        "plait",
-        "stp",
-        "svp",
-        "simple",
-        "simplement",
-        "plus",
-        "moins",
-        "encore",
-        "autre",
-        "nouveau",
-        "nouvelle",
-        "make",
-        "give",
-        "create",
-        "generate",
-        "want",
-        "please",
-        "me",
-        "some",
-        "summary",
-        "steps",
-        "step",
-        "explain",
-        "explanation",
-        "card",
-        "cards",
-        "key",
-        "ideas",
-        "test",
-        "vrai",
-        "faux",
-    ]
+    """
+    carte cartes mentale mentales mind map maps quiz quizz qcm questions question flashcard
+    flashcards fiche fiches revision reviser resume resumer synthese notion notions cle cles
+    concept concepts explication expliquer explique etape etapes comparaison comparer compare
+    tableau exercice exercices entrainement entrainer donne donner genere generer cree creer
+    propose proposer veux voudrais aimerais aide aider plait stp svp simple simplement plus
+    moins encore autre nouveau nouvelle make give create generate want please me some summary
+    steps step explain explanation card cards key ideas test vrai faux
+    chapitre chap theme partie lecon manuel dedans juste seulement uniquement tout toute
+    premier premiere deuxieme second seconde troisieme quatrieme cinquieme sixieme
+    1er 1ere 2e 2eme 3e 3eme 4e 4eme 5e 5eme car soit donc alors aussi tres bien ici
+    """.split()  # noqa: SIM905 -- a word list reads better as text
 )
 
 
@@ -234,8 +159,13 @@ def query_tokens(text: str) -> list[str]:
 
 
 def is_generic_request(text: str) -> bool:
-    """True when the request names a format but no subject ("Fais une carte mentale")."""
-    return not query_tokens(text)
+    """True when the request names a format but no subject ("Fais une carte mentale").
+
+    A part of the textbook is a subject: "quiz sur le premier chapitre" is not generic.
+    """
+    from .structure import asked_section  # structure builds on this module
+
+    return not query_tokens(text) and asked_section(text) == (None, None)
 
 
 def split_text(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[str]:
