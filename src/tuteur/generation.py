@@ -3,6 +3,7 @@
 from tuteur.citations import check_citations, strip_invalid_citations
 from tuteur.llm import LLM
 from tuteur.prompts import DEFAULT_CONTEXT_FORMAT, load_prompt
+from tuteur.rewrite import rewrite_available, rewrite_query
 from tuteur.schemas import Answer, Difficulty, Quiz, Remediation
 from tuteur.vectorstore import SearchResult, VectorStore
 
@@ -17,12 +18,28 @@ def format_context(results: list[SearchResult], fmt: str = DEFAULT_CONTEXT_FORMA
 
 
 class Tutor:
-    def __init__(self, store: VectorStore | None = None, llm: LLM | None = None):
+    def __init__(self, store: VectorStore | None = None, llm: LLM | None = None, rewriter: LLM | None = None):
         self.store = store or VectorStore()
         self.llm = llm or LLM()
+        model = self.store.settings.rewrite_model
+        # La reformulation est une tâche courte : un modèle plus petit suffit (REWRITE_MODEL).
+        self.rewriter = rewriter or (LLM(self.store.settings, model=model, temperature=0) if model else self.llm)
+        self._rewrites: dict[str, str] = {}
+
+    def search(self, question: str, k: int | None = None) -> list[SearchResult]:
+        """Recherche des passages ; avec QUERY_REWRITE, cherche aussi avec la question reformulée."""
+        if not (self.store.settings.query_rewrite and rewrite_available()):
+            return self.store.search(question, k=k)
+        if question not in self._rewrites:
+            try:
+                self._rewrites[question] = rewrite_query(self.rewriter, question)
+            except Exception:  # quota, réseau : on cherche sans reformulation plutôt que d'échouer
+                return self.store.search(question, k=k)
+        rewrite = self._rewrites[question]
+        return self.store.search(question, k=k, extra_queries=[rewrite] if rewrite else None)
 
     def ask(self, question: str, reading_level: str = "standard", k: int | None = None) -> Answer:
-        results = self.store.search(question, k=k)
+        results = self.search(question, k=k)
         prompt = load_prompt("answer")
         context = format_context(results, prompt.context_format)
         system, user = prompt.render(reading_level, context=context, question=question)
@@ -55,7 +72,7 @@ class Tutor:
         if doc_id and pages:
             results = self.store.get_pages(doc_id, pages)
         elif topic:
-            results = self.store.search(topic, k=max(self.store.settings.top_k, n))
+            results = self.search(topic, k=max(self.store.settings.top_k, n))
         else:
             raise ValueError("Préciser `topic` ou (`doc_id` et `pages`).")
         if not results:

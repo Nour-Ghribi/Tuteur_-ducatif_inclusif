@@ -19,7 +19,9 @@ COURS = Path(__file__).parents[1] / "data" / "raw" / "photosynthese.md"
 
 @pytest.fixture(scope="module")
 def store():
-    settings = Settings(collection=f"test-{uuid.uuid4().hex[:8]}", chunk_size=300, chunk_overlap=50)
+    # query_rewrite=False : les tests n'appellent jamais de vrai LLM, quel que soit le .env.
+    settings = Settings(collection=f"test-{uuid.uuid4().hex[:8]}", chunk_size=300, chunk_overlap=50,
+                        query_rewrite=False)
     s = VectorStore(settings, client=chromadb.EphemeralClient())
     doc = load_document(COURS)
     s.add(chunk_document(doc, settings.chunk_size, settings.chunk_overlap))
@@ -83,3 +85,65 @@ def test_quiz_pipeline_with_fake_llm(store):
     system, user = llm.prompts[0]
     assert "FALC" in system  # la consigne d'accessibilité est bien injectée
     assert "chlorophylle" in user.lower()  # le contexte RAG est bien passé au LLM
+
+
+class RewriteLLM(LLM):
+    """Faux LLM de reformulation : renvoie des mots du cours et compte ses appels."""
+
+    def __init__(self):
+        self.model = "fake"
+        self.calls = []
+
+    def chat(self, system, user, json_mode=False):
+        self.calls.append(user)
+        return "  chlorophylle\n pigment vert  "
+
+
+def test_search_fuses_extra_queries(store):
+    fused = store.search("le truc vert dans les feuilles", k=3, extra_queries=["chlorophylle pigment"])
+    assert len(fused) == 3
+    assert any("chlorophylle" in r.text.lower() for r in fused)
+
+
+def test_tutor_rewrites_only_when_enabled_and_once_per_question(store):
+    llm = RewriteLLM()
+    Tutor(store=store, llm=llm, rewriter=llm).search("le truc vert ?")
+    assert llm.calls == []  # désactivé : aucun appel LLM pendant la recherche
+
+    original = store.settings
+    store.settings = original.model_copy(update={"query_rewrite": True})
+    try:
+        tutor = Tutor(store=store, llm=llm, rewriter=llm)
+        tutor.search("le truc vert ?")
+        tutor.search("le truc vert ?")
+        assert len(llm.calls) == 1 and "le truc vert ?" in llm.calls[0]
+        assert tutor._rewrites["le truc vert ?"] == "chlorophylle pigment vert"
+    finally:
+        store.settings = original
+
+
+def test_rewrite_prompt_only_from_snapshot_6():
+    from tuteur.prompts import load_prompt
+
+    assert load_prompt("rewrite", 6).tag == "rewrite@v6"
+    with pytest.raises(ValueError):
+        load_prompt("rewrite", 5)  # les snapshots v1 à v5 cherchent sans reformulation
+
+
+class BrokenLLM(LLM):
+    def __init__(self):
+        self.model = "broken"
+
+    def chat(self, system, user, json_mode=False):
+        raise RuntimeError("quota épuisé")
+
+
+def test_search_still_works_when_rewriting_fails(store):
+    original = store.settings
+    store.settings = original.model_copy(update={"query_rewrite": True})
+    try:
+        tutor = Tutor(store=store, llm=BrokenLLM(), rewriter=BrokenLLM())
+        assert len(tutor.search("Pourquoi les feuilles sont-elles vertes ?", k=3)) == 3
+        assert tutor._rewrites == {}  # l'échec n'est pas mémorisé : on réessaiera à la prochaine question
+    finally:
+        store.settings = original

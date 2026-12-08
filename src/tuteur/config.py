@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     # Hybride par défaut : hit@5 = 1.0 sur questions exactes ET reformulées (dense : 0.94 / 1.0).
     search_mode: str = "hybride"
     hybrid_pool: int = 20  # candidats pris dans chaque classement avant fusion
+    # Reformulation de la question par le LLM avant la recherche (prompt rewrite, snapshot ≥ v6).
+    # Mesuré sur 73 questions : jamais pire, +1 à 2 questions trouvées (README, « Reformulation »).
+    query_rewrite: bool = True
+    # Modèle de la reformulation (tâche courte) ; vide = le LLM générateur.
+    rewrite_model: str = "openai/gpt-oss-20b"
 
 
 @lru_cache

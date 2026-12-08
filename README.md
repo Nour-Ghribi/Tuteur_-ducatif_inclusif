@@ -19,6 +19,7 @@ Cours (PDF/texte) ──► ingestion.py ──► chunking.py ──► vectors
 | `src/tuteur/schemas.py` | Formats Quiz / QuizItem / Remédiation, avec règles (QCM = 4 choix, réponse ∈ choix…). |
 | `src/tuteur/generation.py` | `Tutor.ask()`, `Tutor.quiz()`, `Tutor.remediate()`. |
 | `src/tuteur/cli.py` | Commande `tuteur`. |
+| `src/tuteur/rewrite.py` | Reformulation de la question par un petit LLM avant la recherche (prompt `rewrite.v6.yaml`). |
 | `src/tuteur/pipeline.py` | Pipeline batch pour Airflow (branche `mlops`) : mêmes étapes et même manifeste `registry/rag/latest.json` que le pipeline simulé, avec le vrai code. DAG prêt à copier : `integration/airflow/rag_pipeline.py` ; mode d'emploi : `docs/INTEGRATION_MLOPS.md`. |
 
 ## Installation
@@ -159,6 +160,32 @@ de LLM, pas de quota. Recherche hybride.
   WSDL, les 4 dérivations de types XML : l'information est répartie sur plusieurs pages) et 3
   reformulées sur 20 (questions d'élève sans aucun mot du cours).
 - Le LLM reçoit environ 5 × 1 000 caractères au lieu de 5 × 600 : un peu plus de tokens par réponse.
+
+### Reformulation de la question avant la recherche (prompts v6)
+
+Les questions d'élève partagent peu de mots avec le cours (« le truc vert qui attrape le soleil »).
+Avant de chercher, un petit LLM (`REWRITE_MODEL=openai/gpt-oss-20b`) réécrit la question avec le
+vocabulaire technique (« chlorophylle pigment photosynthèse ») ; on cherche avec les deux versions
+et on fusionne les classements (RRF). La reformulation n'est jamais montrée à l'élève : la réponse
+reste construite à partir des passages. `QUERY_REWRITE=true` par défaut ; les snapshots v1 à v5
+cherchent sans elle ; si l'appel échoue (quota, réseau), la recherche se fait sans reformulation.
+
+`tuteur eval --reformulation`, 8/12/2026, 7 cours, recherche hybride, passages de 1 200 :
+
+| | Sans | Avec |
+|---|---|---|
+| hit@1 / hit@5 / MRR, référence (53) | 0.72 / 0.96 / 0.82 | **0.75 / 0.96 / 0.84** |
+| hit@1 / hit@5 / MRR, reformulées (20) | 0.60 / 0.85 / 0.69 | **0.65 / 0.90 / 0.73** |
+
+- **Gain modeste mais jamais négatif** : 1 à 2 questions de plus trouvées sur chaque mesure.
+- **Ce qu'il a fallu corriger** : la première version du prompt donnait des reformulations en
+  anglais et ajoutait des termes hors cours (Delta Lake, Datadog, microservices), sans aucun gain.
+  Consignes ajoutées : en français, 12 mots maximum, seulement la notion demandée, aucun nom
+  d'outil. L'exemple du prompt vient d'un sujet absent des cours évalués : un premier essai avec
+  un exemple tiré du jeu de test donnait un gain gonflé (reformulées hit@1 0.70 au lieu de 0.65).
+- **Coût** : un appel court au petit modèle par question, avant la recherche.
+- **Limite** : le prompt a été ajusté une fois sur ce même jeu de test ; un jeu tenu à l'écart
+  confirmerait le gain.
 
 ### Évaluation complète sur le jeu agrandi (v5, passages de 1 200)
 

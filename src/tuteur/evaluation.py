@@ -30,6 +30,7 @@ from tuteur.config import Settings, get_settings
 from tuteur.generation import Tutor
 from tuteur.llm import LLM
 from tuteur.prompts import READING_LEVELS, load_prompt, styles_tag
+from tuteur.rewrite import rewrite_available
 from tuteur.vectorstore import VectorStore
 
 EVAL_DIR = Path("eval")
@@ -44,10 +45,12 @@ def load_jsonl(path: Path) -> list[dict]:
 
 # ---------- Retrieval ----------
 
-def retrieval_metrics(store: VectorStore, refs: list[dict], k: int) -> dict:
+def retrieval_metrics(store: VectorStore, refs: list[dict], k: int, search: Callable | None = None) -> dict:
+    """`search` : fonction de recherche à évaluer (défaut store.search ; Tutor.search pour inclure
+    la reformulation de la question)."""
     hits1, hits3, hitsk, rr, src1 = [], [], [], [], []
     for r in refs:
-        results = store.search(r["question"], k=k)
+        results = (search or store.search)(r["question"], k=k)
         ranks = [i for i, res in enumerate(results, 1) if r["evidence"].lower() in res.text.lower()]
         first = ranks[0] if ranks else None
         hits1.append(first == 1)
@@ -133,6 +136,48 @@ def format_chunk_experiment(report: dict) -> str:
             name, mode = key.split(".")
             lines.append(f"{row['chunk_size']:>7} {row['chunk_overlap']:>9} {row['chunks']:>8}  {name:<12} {mode:<8} "
                          f"{m['hit@1']:>6.2f} {m[f'hit@{k}']:>6.2f} {m['mrr']:>6.2f}")
+    return "\n".join(lines)
+
+
+def rewrite_experiment(k: int | None = None) -> dict:
+    """Recherche avec et sans reformulation de la question (prompt rewrite, snapshot v6), sur les
+    questions de référence et reformulées dont le cours est indexé. Seul le LLM de reformulation
+    est appelé (une fois par question) ; les reformulations sont gardées dans
+    eval/runs/rewrite/rewrites.json, donc relancer ne les redemande pas."""
+    settings = get_settings()
+    k = k or settings.top_k
+    plain = VectorStore(settings)
+    sources = set(plain.documents().values())
+    rewriting = Tutor(store=VectorStore(settings.model_copy(update={"query_rewrite": True, "prompt_version": None})))
+    cache = RunDir("rewrite")
+    rewriting._rewrites = cache.load("rewrites") or {}
+
+    def search(question: str, k: int | None = None):
+        results = rewriting.search(question, k=k)
+        cache.save("rewrites", rewriting._rewrites)  # au fil de l'eau : un quota épuisé ne perd rien
+        return results
+
+    report = {"date": datetime.now().isoformat(timespec="seconds"), "k": k,
+              "prompt": load_prompt("rewrite", 6).tag, "rewriter": rewriting.rewriter.model, "sets": {}}
+    for name in ("reference", "paraphrases"):
+        refs = [r for r in load_jsonl(EVAL_DIR / f"{name}.jsonl") if r.get("source") in sources and r.get("evidence")]
+        report["sets"][name] = {
+            "questions": len(refs),
+            "sans": retrieval_metrics(plain, refs, k),
+            "avec": retrieval_metrics(plain, refs, k, search=search),
+        }
+    report["rewrites"] = rewriting._rewrites
+    return report
+
+
+def format_rewrite_experiment(report: dict) -> str:
+    k = report["k"]
+    lines = [f"Reformulation : {report['prompt']} ({report['rewriter']}) · k = {k}", "",
+             f"{'jeu':<13} {'questions':>9}  {'métrique':<8} {'sans':>6} {'avec':>6}    Δ", "-" * 58]
+    for name, s in report["sets"].items():
+        for m in ("hit@1", "hit@3", f"hit@{k}", "mrr"):
+            a, b = s["sans"][m], s["avec"][m]
+            lines.append(f"{name:<13} {s['questions']:>9}  {m:<8} {a:>6.2f} {b:>6.2f} {b - a:+6.2f}")
     return "\n".join(lines)
 
 
@@ -392,6 +437,8 @@ def run(
     judge_slug = re.sub(r"[^A-Za-z0-9.-]+", "-", settings.judge["model"])
 
     prompts = [load_prompt(n).tag for n in ("answer", "quiz", "remediation")] + [styles_tag()]
+    if settings.query_rewrite and rewrite_available():
+        prompts.append(f"{load_prompt('rewrite').tag}:{tutor.rewriter.model}")
     # Numéro du snapshot = plus haute version présente (answer@v3 + styles@v4 -> prompts-v4).
     snapshot = max(int(tag.rsplit("@v", 1)[1]) for tag in prompts)
     label = label or f"prompts-v{snapshot}" + (
@@ -399,10 +446,11 @@ def run(
     rd = RunDir(label)
     # Ce qui détermine les réponses générées : si ça change, le cache n'est plus valable.
     config = {"label": label, "generator": settings.llm_model, "prompts": prompts, "top_k": settings.top_k,
-              "search_mode": settings.search_mode, "chunk_size": settings.chunk_size}
+              "search_mode": settings.search_mode, "chunk_size": settings.chunk_size,
+              "query_rewrite": settings.query_rewrite}
     previous = rd.load("config")
     if previous:
-        previous = {"search_mode": "dense", "chunk_size": 800, **previous}  # premiers runs : dense, 800 car.
+        previous = {"search_mode": "dense", "chunk_size": 800, "query_rewrite": False, **previous}  # premiers runs : dense, 800 car.
     if previous and {k: previous.get(k) for k in config} != config:
         raise RuntimeError(f"eval/runs/{label} a été produit avec une autre configuration : {previous}. "
                            "Changez de --label ou supprimez ce dossier.")
@@ -414,11 +462,12 @@ def run(
                     "date": datetime.now().isoformat(timespec="seconds"), "summary": {}, "complete": True}
 
     report["summary"]["retrieval"] = rd.stage(
-        "retrieval", lambda: retrieval_metrics(store, in_scope, settings.top_k))
+        "retrieval", lambda: retrieval_metrics(store, in_scope, settings.top_k, search=tutor.search))
     # Questions reformulées avec peu de mots du cours : teste la robustesse aux formulations d'élèves.
     report["summary"]["retrieval_paraphrases"] = rd.stage(
         "retrieval_paraphrases",
-        lambda: retrieval_metrics(store, load_jsonl(EVAL_DIR / "paraphrases.jsonl"), settings.top_k))
+        lambda: retrieval_metrics(store, load_jsonl(EVAL_DIR / "paraphrases.jsonl"), settings.top_k,
+                                  search=tutor.search))
 
     for level in READING_LEVELS:
         def answer_all(level=level):

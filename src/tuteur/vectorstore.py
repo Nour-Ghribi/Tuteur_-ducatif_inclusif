@@ -51,22 +51,31 @@ class VectorStore:
         return len(chunks)
 
     def search(
-        self, query: str, k: int | None = None, where: dict | None = None, mode: str | None = None
+        self,
+        query: str,
+        k: int | None = None,
+        where: dict | None = None,
+        mode: str | None = None,
+        extra_queries: list[str] | None = None,
     ) -> list[SearchResult]:
         """mode « dense » : embeddings seuls ; « hybride » : embeddings + BM25 fusionnés par RRF.
-        En hybride, `score` est le score RRF (sert à classer, pas une similarité)."""
+        `extra_queries` (ex. la question reformulée) : chaque requête donne ses classements, tous
+        fusionnés par RRF. Dès qu'il y a fusion, `score` est le score RRF (sert à classer, pas une
+        similarité)."""
         k = k or self.settings.top_k
         mode = mode or self.settings.search_mode
-        if mode == "dense":
-            return self._dense(query, k, where)
-        if mode != "hybride":
+        queries = [query, *(extra_queries or [])]
+        if mode not in ("dense", "hybride"):
             raise ValueError(f"Mode de recherche inconnu : {mode}")
+        if mode == "dense" and len(queries) == 1:
+            return self._dense(query, k, where)
 
         pool = max(self.settings.hybrid_pool, k)
-        dense = self._dense(query, pool, where)
-        lexical = self._lexical(query, pool, where)
-        by_id = {r.id: r for r in dense + lexical}
-        fused = rrf([[r.id for r in dense], [r.id for r in lexical]])[:k]
+        rankings = [self._dense(q, pool, where) for q in queries]
+        if mode == "hybride":
+            rankings += [self._lexical(q, pool, where) for q in queries]
+        by_id = {r.id: r for ranking in rankings for r in ranking}
+        fused = rrf([[r.id for r in ranking] for ranking in rankings])[:k]
         return [SearchResult(id=i, text=by_id[i].text, metadata=by_id[i].metadata, score=s) for i, s in fused]
 
     def _dense(self, query: str, k: int, where: dict | None) -> list[SearchResult]:

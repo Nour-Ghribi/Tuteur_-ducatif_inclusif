@@ -92,6 +92,16 @@ def cmd_eval(args):
     if args.compare:
         print(compare(*args.compare))
         return
+    if args.reformulation:
+        from tuteur.evaluation import EVAL_DIR, format_rewrite_experiment, rewrite_experiment
+
+        report = rewrite_experiment()
+        out = EVAL_DIR / "results" / "rewrite.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(format_rewrite_experiment(report))
+        print(f"\n✓ Résultats détaillés (avec chaque reformulation) : {out}")
+        return
     if args.decoupage:
         from tuteur.evaluation import EVAL_DIR, chunk_size_experiment, format_chunk_experiment
 
@@ -166,6 +176,8 @@ def main(argv=None):
     sp.add_argument("--compare", nargs=2, metavar=("A.json", "B.json"), help="comparer deux résultats")
     sp.add_argument("--decoupage", nargs="+", type=int, metavar="TAILLE",
                     help="comparer des tailles de passages sur la recherche seule, ex. 400 800 1200 (sans LLM)")
+    sp.add_argument("--reformulation", action="store_true",
+                    help="comparer la recherche avec et sans reformulation de la question (1 appel LLM par question)")
     sp.add_argument("--cours", nargs="+", metavar="FICHIER", help="avec --decoupage : cours à indexer (défaut : data/raw/)")
     sp.set_defaults(func=cmd_eval)
 
