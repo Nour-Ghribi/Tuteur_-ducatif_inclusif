@@ -61,3 +61,11 @@ def test_styles_v5_asks_for_every_element():
 
     assert load_styles(4)["version"] == 4
     assert "donne-les tous" in load_styles(5)["simplifie"]
+
+
+def test_answer_v6_asks_for_complete_answers_and_keeps_v3_for_older_snapshots():
+    assert load_prompt("answer", 6).tag == "answer@v6"
+    assert load_prompt("answer", 5).tag == "answer@v3"  # le snapshot v5 déjà évalué ne change pas
+    system = load_prompt("answer", 6).system
+    assert "TOUS" in system and "zéro ou un" in system
+    assert load_prompt("answer", 6).context_format == load_prompt("answer", 3).context_format

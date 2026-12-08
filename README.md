@@ -259,6 +259,24 @@ mélangés) notées à la main, sans voir les notes du juge (`eval/runs/judge-ch
   référence limitées à la question, sinon l'exactitude est sous-estimée.
 - Limites : 15 réponses, une seule personne.
 
+### Snapshot v6 : prêt à évaluer
+
+- **Prompt de réponse v6** (`answer.v6.yaml`) contre les défauts relevés par le juge et la
+  vérification humaine : donner tous les éléments d'une liste, reprendre la liste exacte que nomme
+  la question, ne jamais affirmer que « le cours ne mentionne rien d'autre », garder les nuances
+  de quantité (« zéro ou un »). Avec la reformulation (`rewrite.v6`) et le reranker.
+- **13 réponses de référence raccourcies** à ce que la question demande (ex. « Header
+  obligatoire ? » → « Non, elle est optionnelle », sans « premier fils de Envelope »). Une réponse
+  dont la référence change est re-jugée, sans être régénérée.
+
+Pour comparer à jeu égal (le quota du générateur est à peu près celui d'une journée) :
+
+```bash
+RERANK_MODEL= tuteur eval --prompts 5 --recherche hybride --label prompts-v5-hybride-1200   # re-juge v5 (13 références changées, sans générer)
+tuteur eval --prompts 6 --recherche hybride --label prompts-v6-hybride-1200                # nouvelles réponses v6
+tuteur eval --compare eval/results/prompts-v5-hybride-1200-leger.json eval/results/prompts-v6-hybride-1200-leger.json
+```
+
 ### Mode simplifié sans exemples inventés (snapshot v4)
 
 La consigne « termine par un exemple concret » (styles v2) poussait le modèle à inventer des exemples

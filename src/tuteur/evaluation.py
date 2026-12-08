@@ -490,13 +490,15 @@ def run(
     # Ce qui détermine les réponses générées : si ça change, le cache n'est plus valable.
     config = {"label": label, "generator": settings.llm_model, "prompts": prompts, "top_k": settings.top_k,
               "search_mode": settings.search_mode, "chunk_size": settings.chunk_size,
-              "query_rewrite": settings.query_rewrite}
+              "query_rewrite": settings.query_rewrite and rewrite_available(),
+              "rerank_model": settings.rerank_model}
     previous = rd.load("config")
     if previous:
-        previous = {"search_mode": "dense", "chunk_size": 800, "query_rewrite": False, **previous}  # premiers runs : dense, 800 car.
+        previous = {"search_mode": "dense", "chunk_size": 800, "query_rewrite": False, "rerank_model": "", **previous}  # premiers runs : dense, 800 car.
     if previous and {k: previous.get(k) for k in config} != config:
         raise RuntimeError(f"eval/runs/{label} a été produit avec une autre configuration : {previous}. "
-                           "Changez de --label ou supprimez ce dossier.")
+                           "Changez de --label ou supprimez ce dossier (pour rejouer un ancien run sans "
+                           "reranker : RERANK_MODEL= dans l'environnement).")
     rd.save("config", {**config, "started": (previous or {}).get("started") or datetime.now().isoformat(timespec="seconds")})
 
     refs = load_jsonl(EVAL_DIR / "reference.jsonl")
@@ -525,7 +527,11 @@ def run(
             return [partial[r["id"]] for r in refs]
 
         rows = rd.stage(f"answers_{level}", answer_all)
-        rows = [{**row, **readability(row["answer"])} for row in rows]  # recalcul : sans LLM, toujours à jour
+        # Lisibilité recalculée (sans LLM). La référence est relue dans reference.jsonl : la corriger
+        # fait re-juger la question, sans régénérer la réponse.
+        current = {r["id"]: r.get("reference") for r in refs}
+        rows = [{**row, **readability(row["answer"]), "answered_reference": row.get("reference"),
+                 "reference": current.get(row["id"], row.get("reference"))} for row in rows]
         scoped = [row for row in rows if row["source"]]
         out = [row for row in rows if not row["source"]]
 
@@ -537,17 +543,20 @@ def run(
         cache_name = f"{judge_mode}-{judge_slug}_{level}"
         cached = rd.load(cache_name) or {}
         todo = [row for row in scoped if not cached.get(row["id"]) or
-                any(n not in cached[row["id"]] for n in names)]
+                any(n not in cached[row["id"]] for n in names) or
+                cached[row["id"]].get("reference", row["answered_reference"]) != row["reference"]]
         if todo:
             print(f"· {cache_name} ({len(todo)} réponses à juger)")
             if judge_mode == "leger":
                 for row in todo:
                     if scores := light_judge(judge, row):
-                        cached[row["id"]] = scores
+                        cached[row["id"]] = {**scores, "reference": row["reference"]}
                         rd.save(cache_name, cached)  # sauvegarde au fil de l'eau
             else:
                 for row, sc in zip(todo, ragas_scores(todo, settings, names)):
-                    cached[row["id"]] = {**cached.get(row["id"], {}), **{k: v for k, v in sc.items() if v is not None}}
+                    previous = cached.get(row["id"], {}) if cached.get(row["id"], {}).get("reference") == row["reference"] else {}
+                    cached[row["id"]] = {**previous, **{k: v for k, v in sc.items() if v is not None},
+                                         "reference": row["reference"]}
                 rd.save(cache_name, cached)
         else:
             print(f"· {cache_name} (déjà calculé)")
