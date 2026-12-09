@@ -7,6 +7,7 @@ Chaque résultat enregistre ses tags (`answer@v2`...) pour la traçabilité MLOp
 """
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -69,6 +70,28 @@ def load_school_levels(version: int | None = None) -> dict:
     return _load_yaml("school_levels", _resolve_version("school_levels", version))
 
 
+def load_needs(version: int | None = None) -> dict:
+    """Prompt instructions keyed by declared need (dyslexia, adhd, autism, blind...).
+
+    Versioned on its own (latest by default): unlike tone, they are not tied to a prompt version.
+    """
+    versions = available_versions("needs")
+    if not versions:
+        return {}
+    data = _load_yaml("needs", version or versions[-1])
+    return {k: v for k, v in data.items() if k not in ("name", "version", "description")}
+
+
+def need_instructions(needs: Sequence[str] = ()) -> str:
+    """The instructions of the learner's declared needs, in a stable order; "" without needs."""
+    table = load_needs()
+    texts = [table[n].strip() for n in dict.fromkeys(needs) if n in table]
+    if not texts:
+        return ""
+    header = "Besoins déclarés par l'élève (prioritaires sur les consignes de niveau) :"
+    return "\n".join([header, *texts])
+
+
 def styles_tag() -> str:
     return f"styles@v{load_styles()['version']}"
 
@@ -92,6 +115,7 @@ class Prompt:
         reading_level: str = "standard",
         language: str = "fr",
         school_level: str = "middle",
+        needs: Sequence[str] = (),
         **kwargs,
     ) -> tuple[str, str]:
         """Render system + user prompts.
@@ -107,6 +131,8 @@ class Prompt:
         style_text = self.styles.get(reading_level, self.styles.get("standard", ""))
         lang_label = language_label(language)
         level_text = self.school_levels.get(school_level, self.school_levels.get("middle", ""))
+        if extra := need_instructions(needs):
+            level_text = f"{level_text.rstrip()}\n{extra}"
 
         def _fmt(template: str) -> str:
             # Replace known placeholders; leave unknown ones untouched so callers

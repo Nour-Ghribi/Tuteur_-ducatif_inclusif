@@ -1,8 +1,9 @@
 """Deterministic mapping from validated content to approved UI blocks.
 
 The model never chooses components directly: it produces typed content, and this module decides
-how that content is presented. Phase 4 adds preference-driven shaping (segment length, reduced
-complexity) on top of this baseline mapping.
+how that content is presented. ``presentation_for`` then shapes the page for the needs the student
+declared (step by step, predictable plan, reading aid); segment length and reduced complexity are
+applied upstream (prompt and image steps).
 """
 
 from __future__ import annotations
@@ -283,3 +284,24 @@ def progress_blocks(snapshot, eng_snapshot=None, badges=None) -> list[ui.UIBlock
             blocks.append(ui.BadgeShelfBlock(badges=badge_views))
 
     return blocks
+
+
+# --- presentation shaped by the learner's declared needs ------------------------------------------
+
+_STEP_BY_STEP = {"adhd", "add"}
+
+
+def presentation_for(needs: list[str]) -> ui.Presentation:
+    """Page layout for the needs the student declared in their profile.
+
+    Attention needs win over autism when both are declared: one step at a time also keeps the
+    order fixed and announced (the frontend shows the list of steps).
+    """
+    declared = set(needs)
+    if declared & _STEP_BY_STEP:
+        layout = "step_by_step"
+    elif "autism" in declared:
+        layout = "predictable"
+    else:
+        layout = "standard"
+    return ui.Presentation(layout=layout, reading_aid="dyslexia" in declared)

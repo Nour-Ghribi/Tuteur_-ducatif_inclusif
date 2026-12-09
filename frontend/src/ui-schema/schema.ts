@@ -229,6 +229,13 @@ export const VerificationReport = z.object({
   issues: z.array(z.string()).default([]),
   notes: z.array(z.string()).default([]),
 });
+/** Page layout the agent chose from the needs the student declared (ADHD, autism, dyslexia). */
+export const Presentation = z.object({
+  layout: z.enum(["standard", "step_by_step", "predictable"]).catch("standard").default("standard"),
+  reading_aid: z.boolean().catch(false).default(false),
+});
+export type Presentation = z.infer<typeof Presentation>;
+
 export const UIMeta = z.object({
   language: z.string().nullish(),
   grounding: z.enum(["context_provided", "no_context", "not_applicable"]).default("not_applicable"),
@@ -240,6 +247,10 @@ export const UIMeta = z.object({
   warnings: z.array(z.string()).default([]),
   prompt_version: z.string().nullish(),
   model_id: z.string().nullish(),
+  presentation: Presentation.catch({ layout: "standard", reading_aid: false }).default({
+    layout: "standard",
+    reading_aid: false,
+  }),
 });
 export type UIMeta = z.infer<typeof UIMeta>;
 

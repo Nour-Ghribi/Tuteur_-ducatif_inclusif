@@ -63,6 +63,12 @@ class ContextPassage(StrictModel):
     trust: Literal["untrusted"] = "untrusted"
 
 
+LearnerNeed = Literal[
+    "dyslexia", "adhd", "add", "autism", "dyscalculia",
+    "low_vision", "blind", "color_vision", "hearing",
+]
+
+
 class GenerationPreferences(StrictModel):
     reading_level: Literal["simplified", "standard"] = "standard"
     max_segment_chars: int = Field(1200, ge=150, le=4000)
@@ -70,6 +76,9 @@ class GenerationPreferences(StrictModel):
     school_level: Literal[
         "primary", "middle", "high", "university", "adult_learning"
     ] = "middle"                          # from student profile, feeds prompt tone
+    # Needs the student declared in their profile (dyslexia, adhd, autism, blind...): each adds
+    # its own instructions to the prompt. Never inferred from behaviour.
+    needs: list[LearnerNeed] = Field(default_factory=list, max_length=10)
 
 
 class TopicAggregate(ContractModel):

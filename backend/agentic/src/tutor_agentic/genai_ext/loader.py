@@ -9,6 +9,8 @@ v2 prompts add {language} and {school_level_instruction}; this loader resolves t
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import re
 from dataclasses import dataclass
 from functools import cache
@@ -74,6 +76,16 @@ def _school_levels() -> dict[str, str]:
         return _FALLBACK_SCHOOL_LEVELS
 
 
+def _need_instructions(needs: Sequence[str]) -> str:
+    if not needs:
+        return ""
+    try:
+        from tuteur.prompts import need_instructions  # type: ignore[import-not-found]
+        return need_instructions(needs)
+    except Exception:
+        return ""
+
+
 @dataclass(frozen=True)
 class ExtPrompt:
     name: str
@@ -90,6 +102,7 @@ class ExtPrompt:
         reading_level: str = "standard",
         language: str = "fr",
         school_level: str = "middle",
+        needs: Sequence[str] = (),
         **values: str,
     ) -> tuple[str, str]:
         """Render system + user, injecting {style}, {language}, {school_level_instruction}.
@@ -102,6 +115,8 @@ class ExtPrompt:
         style = styles.get(reading_level, styles.get("standard", ""))
         lang = _language_label(language)
         level = levels.get(school_level, levels.get("middle", ""))
+        if extra := _need_instructions(needs):
+            level = f"{level.rstrip()}\n{extra}"
 
         def _sub(template: str) -> str:
             t = template

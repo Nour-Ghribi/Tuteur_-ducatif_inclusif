@@ -70,3 +70,26 @@ export function savePreferences(preferences: Preferences): void {
     /* storage unavailable: preferences simply last for this page view */
   }
 }
+
+/**
+ * Applies what the student's profile requires (needs declared at sign-up, e.g. low vision →
+ * larger text and high contrast) on top of the preferences of this browser. Like the backend:
+ * the profile can turn things on, never off; the reading speed stays the student's choice.
+ */
+export function withProfile(current: Preferences, profile: unknown): Preferences {
+  const required = (profile as { rendering_preferences?: unknown } | null)?.rendering_preferences;
+  if (typeof required !== "object" || required === null) return current;
+  const p = sanitizePreferences(required);
+  return {
+    ...current,
+    simplified_language: current.simplified_language || p.simplified_language,
+    short_segments: current.short_segments || p.short_segments,
+    reduced_visual_complexity: current.reduced_visual_complexity || p.reduced_visual_complexity,
+    screen_reader_optimized: current.screen_reader_optimized || p.screen_reader_optimized,
+    high_contrast: current.high_contrast || p.high_contrast,
+    color_vision: p.color_vision !== "none" ? p.color_vision : current.color_vision,
+    text_scale: Math.max(current.text_scale, p.text_scale),
+    audio_enabled: current.audio_enabled || p.audio_enabled,
+    karaoke_mode: current.karaoke_mode || p.karaoke_mode,
+  };
+}

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from typing import TYPE_CHECKING
 
 from tuteur.citations import check_citations, strip_invalid_citations
@@ -37,6 +39,7 @@ class Tutor:
         reading_level: str = "standard",
         language: str = "fr",
         school_level: str = "middle",
+        needs: Sequence[str] = (),
         k: int | None = None,
     ) -> Answer:
         results = self.store.search(question, k=k)
@@ -46,6 +49,7 @@ class Tutor:
             reading_level,
             language=language,
             school_level=school_level,
+            needs=needs,
             context=context,
             question=question,
         )
@@ -74,6 +78,7 @@ class Tutor:
         reading_level: str = "standard",
         language: str = "fr",
         school_level: str = "middle",
+        needs: Sequence[str] = (),
     ) -> Quiz:
         """Quiz sur un thème (recherche sémantique) ou sur des pages précises d'un document (chapitre)."""
         if doc_id and pages:
@@ -90,6 +95,7 @@ class Tutor:
             reading_level,
             language=language,
             school_level=school_level,
+            needs=needs,
             context=format_context(results, prompt.context_format),
             n=n,
             difficulty=difficulty,
@@ -106,6 +112,7 @@ class Tutor:
         reading_level: str = "standard",
         language: str = "fr",
         school_level: str = "middle",
+        needs: Sequence[str] = (),
     ) -> Remediation:
         results = self.store.search(f"{question} {correct_answer}")
         prompt = load_prompt("remediation")
@@ -113,6 +120,7 @@ class Tutor:
             reading_level,
             language=language,
             school_level=school_level,
+            needs=needs,
             context=format_context(results, prompt.context_format),
             question=question,
             student_answer=student_answer,
@@ -133,6 +141,7 @@ class Tutor:
         reading_level: str = "standard",
         language: str = "fr",
         school_level: str = "middle",
+        needs: Sequence[str] = (),
     ):
         """Generate one strategy-specific, grounded remediation without changing legacy APIs."""
         from tuteur.adaptive.models import (
@@ -153,6 +162,7 @@ class Tutor:
             reading_level,
             language=language,
             school_level=school_level,
+            needs=needs,
             context=format_context(results, prompt.context_format),
             question=question,
             student_answer=student_answer,

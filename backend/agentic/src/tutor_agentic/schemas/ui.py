@@ -390,6 +390,20 @@ class VerificationReport(StrictModel):
     notes: list[Identifier] = Field(default_factory=list, max_length=20)  # non-blocking findings
 
 
+class Presentation(StrictModel):
+    """How the page lays the blocks out, decided by the agent from the needs the student declared
+    in their profile (never inferred). The blocks themselves are the same for everyone.
+
+    - ``step_by_step`` (ADHD, attention): one step on screen at a time, with a progress count;
+    - ``predictable`` (autism): the plan of the page announced first, then every block in a
+      fixed order, without surprises;
+    - ``reading_aid`` (dyslexia): spaced, left-aligned, sans-serif text, no italics.
+    """
+
+    layout: Literal["standard", "step_by_step", "predictable"] = "standard"
+    reading_aid: bool = False
+
+
 class UIMeta(StrictModel):
     language: LanguageTag | None = None
     grounding: Literal["context_provided", "no_context", "not_applicable"] = "not_applicable"
@@ -401,6 +415,7 @@ class UIMeta(StrictModel):
     warnings: list[Identifier] = Field(default_factory=list, max_length=20)
     prompt_version: bounded(100) | None = None
     model_id: bounded(100) | None = None
+    presentation: Presentation = Field(default_factory=Presentation)
 
 
 class UISpec(StrictModel):

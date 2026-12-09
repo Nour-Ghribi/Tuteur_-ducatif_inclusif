@@ -17,6 +17,7 @@ import { EngagementRadar } from "../components/EngagementRadar";
 import { VideoLesson } from "../components/VideoLesson";
 import { VideoPlayer } from "../components/VideoPlayer";
 import type { ParsedUI, UIBlock, UIMeta } from "../ui-schema/schema";
+import { Predictable, StepByStep, groupSteps } from "./Layouts";
 
 /**
  * The only place that maps block types to components. A type that is not listed here can never be
@@ -108,12 +109,24 @@ export function ResponseMeta({ meta }: { meta: UIMeta }) {
   );
 }
 
+const renderGroup = (group: UIBlock[]) => group.map((block, i) => <BlockView key={i} block={block} />);
+
+/**
+ * Lays the blocks out as the agent decided for this student (``meta.presentation``): one step at
+ * a time, a predictable announced plan, or the plain list; plus the dyslexia reading aid. The
+ * compact view (history) always shows the plain list.
+ */
 export function UISpecRenderer({ ui, compact = false }: { ui: ParsedUI; compact?: boolean }) {
+  const { layout, reading_aid } = ui.spec.meta.presentation;
+  const groups = groupSteps(ui.spec.blocks);
+  const shaped = !compact && groups.length > 1;
+  let body;
+  if (shaped && layout === "step_by_step") body = <StepByStep groups={groups} render={renderGroup} />;
+  else if (shaped && layout === "predictable") body = <Predictable groups={groups} render={renderGroup} />;
+  else body = renderGroup(ui.spec.blocks);
   return (
-    <div className="spec">
-      {ui.spec.blocks.map((block, i) => (
-        <BlockView key={i} block={block} />
-      ))}
+    <div className={reading_aid ? "spec reading-aid" : "spec"} data-layout={shaped ? layout : "standard"}>
+      {body}
       {ui.dropped > 0 && <UnknownBlock />}
       {!compact && <ResponseMeta meta={ui.spec.meta} />}
     </div>

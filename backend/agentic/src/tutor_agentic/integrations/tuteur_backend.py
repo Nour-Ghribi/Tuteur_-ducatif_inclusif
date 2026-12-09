@@ -204,6 +204,7 @@ class TuteurGenerationAdapter(_TuteurAdapter):
         lang = request.preferences.language or "fr"
         # school_level comes from the request context field if present, else default
         school_level = getattr(request.preferences, "school_level", "middle") or "middle"
+        needs = tuple(request.preferences.needs)
 
         if task is GenerationTask.QUIZ:
             quiz = tutor.quiz(
@@ -214,6 +215,7 @@ class TuteurGenerationAdapter(_TuteurAdapter):
                 reading_level=level,
                 language=lang,
                 school_level=school_level,
+                needs=needs,
             )
             items = [to_quiz_item(i, f"q{n}") for n, i in enumerate(quiz.items, 1)]
             content = QuizContent(title=title, items=items)
@@ -227,6 +229,7 @@ class TuteurGenerationAdapter(_TuteurAdapter):
                 reading_level=level,
                 language=lang,
                 school_level=school_level,
+                needs=needs,
             )
             content = FlashcardsContent(title=title, cards=[to_flashcard(i) for i in quiz.items])
             pages = sorted({p for i in quiz.items for p in i.source_pages})
@@ -236,6 +239,7 @@ class TuteurGenerationAdapter(_TuteurAdapter):
                 reading_level=level,
                 language=lang,
                 school_level=school_level,
+                needs=needs,
             )
             text = _without_page_zero(answer.text)
             paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()] or [text.strip()]
@@ -257,6 +261,7 @@ class TuteurGenerationAdapter(_TuteurAdapter):
                 reading_level=level,
                 language=lang,
                 school_level=school_level,
+                needs=needs,
             )
             content = RemediationContent(
                 diagnostic=cut(rem.diagnostic, 1000) if rem.diagnostic else None,

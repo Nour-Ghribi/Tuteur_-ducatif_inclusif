@@ -120,6 +120,33 @@ def _school_level(state: TutorState) -> str:
     return "middle"
 
 
+def _value(field) -> str | None:
+    return field.value if hasattr(field, "value") else (str(field) if field else None)
+
+
+def learner_needs(state: TutorState) -> list[str]:
+    """The needs the student declared in their profile, as prompt instruction keys."""
+    needs: list[str] = []
+    cognitive = _value(state.get("cognitive_need"))
+    if cognitive and cognitive != "none":
+        needs.append(cognitive)
+    vision = _value(state.get("vision_need"))
+    if vision in ("low_vision", "blind"):
+        needs.append(vision)
+    elif vision in ("protanopia", "deuteranopia", "tritanopia"):
+        needs.append("color_vision")
+    hearing = _value(state.get("hearing_need"))
+    if hearing and hearing != "none":
+        needs.append("hearing")
+    return needs
+
+
+def _listens_first(state: TutorState) -> bool:
+    experience = state.get("experience")
+    reader = bool(experience and experience.preferences.screen_reader_optimized)
+    return reader or _value(state.get("vision_need")) == "blind"
+
+
 def _audience(state: TutorState) -> str:
     """Who the illustrations are drawn for (child / teen / adult), from the student's profile."""
     age = state.get("age_group")
@@ -277,6 +304,7 @@ class TutorNodes:
                 max_segment_chars=400 if prefs.short_segments else 1200,
                 language=_language(state),
                 school_level=_school_level(state),
+                needs=learner_needs(state),
             ),
             n_items=plan.n_items,
             difficulty=plan.difficulty,
@@ -1022,12 +1050,15 @@ class TutorNodes:
             "warnings": warnings,
             "prompt_version": generation.prompt_version if generation else None,
             "model_id": generation.model_id if generation else None,
+            "presentation": ui_planner.presentation_for(learner_needs(state)).model_dump(),
         }
         blocks = state.get("ui_blocks") or [ui.FallbackBlock(reason_code="internal_error")]
         if not fallback_used:  # media made in parallel after plan_ui go first
             media = [
                 state.get(k) for k in ("lesson_block", "visual_block", "video_block", "audio_block")
             ]
+            if _listens_first(state):  # blind / screen reader: the narration comes first
+                media = [media[3], *media[:3]]
             blocks = [*(m for m in media if m is not None), *blocks]
         try:
             # Full re-validation from plain data: nothing unvalidated reaches the client.

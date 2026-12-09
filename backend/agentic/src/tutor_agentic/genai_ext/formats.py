@@ -65,6 +65,7 @@ def generate_format(llm: Any, request: GenerationRequest) -> tuple[EducationalCo
         _reading_level(request),
         language=request.preferences.language or "fr",
         school_level=request.preferences.school_level or "middle",
+        needs=request.preferences.needs,
         context=format_passages(request.context),
         topic=request.topic,
         request=request.learner_request or request.topic,

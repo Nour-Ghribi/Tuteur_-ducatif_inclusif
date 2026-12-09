@@ -924,6 +924,29 @@
       "title": "MetricGridBlock",
       "type": "object"
     },
+    "Presentation": {
+      "additionalProperties": false,
+      "description": "How the page lays the blocks out, decided by the agent from the needs the student declared\nin their profile (never inferred). The blocks themselves are the same for everyone.\n\n- ``step_by_step`` (ADHD, attention): one step on screen at a time, with a progress count;\n- ``predictable`` (autism): the plan of the page announced first, then every block in a\n  fixed order, without surprises;\n- ``reading_aid`` (dyslexia): spaced, left-aligned, sans-serif text, no italics.",
+      "properties": {
+        "layout": {
+          "default": "standard",
+          "enum": [
+            "standard",
+            "step_by_step",
+            "predictable"
+          ],
+          "title": "Layout",
+          "type": "string"
+        },
+        "reading_aid": {
+          "default": false,
+          "title": "Reading Aid",
+          "type": "boolean"
+        }
+      },
+      "title": "Presentation",
+      "type": "object"
+    },
     "ProgressBlock": {
       "additionalProperties": false,
       "properties": {
@@ -1405,6 +1428,9 @@
           ],
           "default": null,
           "title": "Model Id"
+        },
+        "presentation": {
+          "$ref": "#/$defs/Presentation"
         }
       },
       "title": "UIMeta",

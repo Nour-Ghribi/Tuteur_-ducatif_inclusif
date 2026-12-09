@@ -315,6 +315,7 @@ export const api = {
     cognitive_need: string;
     vision_need: string;
     hearing_need: string;
+    motor_need?: string;
     language_preference: string;
     rendering_preferences?: unknown;
   }): Promise<unknown> => post("/profile", input),

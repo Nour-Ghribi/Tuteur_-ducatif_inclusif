@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PreferencesProvider, usePreferences } from "./a11y/PreferencesContext";
+import { withProfile } from "./a11y/preferences";
 import { ActionsContext, type Actions } from "./api/ActionsContext";
 import { api, type InvitationPreview, type PendingInvitation, type User } from "./api/client";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
@@ -261,7 +262,7 @@ function Workspace({
   refreshInvitations(): Promise<void>;
   showInbox: boolean;
 }) {
-  const { preferences } = usePreferences();
+  const { preferences, setPreferences } = usePreferences();
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [studyCourseId, setStudyCourseId] = useState<string | null>(null);
   const [onboarding, setOnboarding] = useState<"checking" | "needed" | "done">(
@@ -278,7 +279,11 @@ function Workspace({
     let cancelled = false;
     api
       .getProfile()
-      .then((profile) => !cancelled && setOnboarding(profile ? "done" : "needed"))
+      .then((profile) => {
+        if (cancelled) return;
+        if (profile) setPreferences((current) => withProfile(current, profile));
+        setOnboarding(profile ? "done" : "needed");
+      })
       .catch(() => !cancelled && setOnboarding("done")); // never block the app on this check
     return () => {
       cancelled = true;
@@ -306,6 +311,11 @@ function Workspace({
       <OnboardingPage
         onDone={({ skipped }) => {
           if (skipped) window.localStorage.setItem(skippedKey(user), "1");
+          else
+            void api
+              .getProfile()
+              .then((profile) => setPreferences((current) => withProfile(current, profile)))
+              .catch(() => undefined); // the backend applies the profile anyway
           setOnboarding("done");
         }}
       />

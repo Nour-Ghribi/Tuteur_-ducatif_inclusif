@@ -65,6 +65,11 @@ const HEARING_NEEDS = [
   { value: "deaf",             label: "Sourd" },
 ] as const;
 
+const MOTOR_NEEDS = [
+  { value: "none",               label: t("onboarding.none") },
+  { value: "limited_fine_motor", label: "Motricité fine limitée (souris, clavier difficiles)" },
+] as const;
+
 const LANGUAGES = [
   { value: "fr", label: "Français" },
   { value: "ar", label: "العربية" },
@@ -84,17 +89,22 @@ export function OnboardingPage({ onDone }: Props) {
   const [cognitiveNeed, setCognitiveNeed] = useState<string>("none");
   const [visionNeed, setVisionNeed] = useState<string>("none");
   const [hearingNeed, setHearingNeed] = useState<string>("none");
+  const [motorNeed, setMotorNeed] = useState<string>("none");
   const [language, setLanguage] = useState<string>("fr");
 
   // Derive auto-activated preferences for step 4 preview
   const autoPrefs: string[] = [];
-  if (cognitiveNeed === "dyslexia") autoPrefs.push("Texte simplifié, audio + karaoké");
-  if (cognitiveNeed === "adhd" || cognitiveNeed === "add") autoPrefs.push("Segments courts, audio");
-  if (cognitiveNeed === "autism") autoPrefs.push("Affichage épuré, contraste élevé");
-  if (visionNeed === "blind") autoPrefs.push("Lecteur d'écran, audio");
+  if (cognitiveNeed === "dyslexia") autoPrefs.push("Texte aéré et simplifié, lecture audio karaoké");
+  if (cognitiveNeed === "adhd" || cognitiveNeed === "add")
+    autoPrefs.push("Une étape à la fois, consignes courtes avec un objectif, audio");
+  if (cognitiveNeed === "autism") autoPrefs.push("Plan annoncé, langage littéral sans images de style, affichage épuré");
+  if (cognitiveNeed === "dyscalculia") autoPrefs.push("Nombres en chiffres et en mots, un calcul à la fois");
+  if (visionNeed === "blind") autoPrefs.push("Lecteur d'écran, audio en premier, tout décrit en mots");
   if (visionNeed === "low_vision") autoPrefs.push("Texte agrandi, contraste élevé");
-  if (visionNeed !== "none" && visionNeed !== "blind" && visionNeed !== "low_vision") autoPrefs.push(`Adaptation couleurs (${visionNeed})`);
-  if (hearingNeed !== "none") autoPrefs.push("Texte simplifié");
+  if (visionNeed !== "none" && visionNeed !== "blind" && visionNeed !== "low_vision")
+    autoPrefs.push("Couleurs adaptées à ta vision, rien désigné seulement par sa couleur");
+  if (hearingNeed !== "none") autoPrefs.push("Texte simplifié, explications sans référence aux sons");
+  if (motorNeed !== "none") autoPrefs.push("Boutons et texte agrandis");
   if (autoPrefs.length === 0) autoPrefs.push("Paramètres par défaut");
 
   async function submit() {
@@ -107,6 +117,7 @@ export function OnboardingPage({ onDone }: Props) {
         cognitive_need: cognitiveNeed,
         vision_need: visionNeed,
         hearing_need: hearingNeed,
+        motor_need: motorNeed,
         language_preference: language,
       });
       onDone({ skipped: false });
@@ -186,6 +197,12 @@ export function OnboardingPage({ onDone }: Props) {
             <span>{t("onboarding.hearing_need")}</span>
             <select value={hearingNeed} onChange={(e) => setHearingNeed(e.target.value)}>
               {HEARING_NEEDS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span>{t("onboarding.motor_need")}</span>
+            <select value={motorNeed} onChange={(e) => setMotorNeed(e.target.value)}>
+              {MOTOR_NEEDS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </label>
         </fieldset>
