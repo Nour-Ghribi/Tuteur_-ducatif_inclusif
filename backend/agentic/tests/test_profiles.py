@@ -1,22 +1,16 @@
 """Tests for the student profile module (profiles/)."""
 from __future__ import annotations
 
-import pytest
-
+from tutor_agentic.profiles.defaults import merge_with_request, needs_to_preferences
 from tutor_agentic.profiles.models import (
     AgeGroup,
     CognitiveNeed,
-    HearingNeed,
-    MotorNeed,
-    ProfileCreateRequest,
     RenderingPreferences,
     SchoolLevel,
     StudentProfile,
     VisionNeed,
 )
-from tutor_agentic.profiles.defaults import needs_to_preferences, merge_with_request
 from tutor_agentic.profiles.store import InMemoryProfileStore
-
 
 # ---------------------------------------------------------------------------
 # needs_to_preferences

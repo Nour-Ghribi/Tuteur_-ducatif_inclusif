@@ -52,9 +52,8 @@ class Principal(BaseModel):
             # With real accounts a teacher only reaches the students of their own classes.
             if self.auth_mode == "session" and student_ref not in self.supervised_student_refs:
                 raise Forbidden("This student is not in one of your classes.")
-        elif self.role == "student":
-            if student_ref != self.subject_ref:
-                raise Forbidden("Students can only access their own data.")
+        elif self.role == "student" and student_ref != self.subject_ref:
+            raise Forbidden("Students can only access their own data.")
 
 
 class Authenticator(Protocol):

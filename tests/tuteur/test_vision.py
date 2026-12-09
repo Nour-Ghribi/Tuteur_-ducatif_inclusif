@@ -4,13 +4,9 @@ All tests are offline — no VLM calls are made.
 """
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
-import pytest
-
-from tuteur.vision import VLMDescriber, _parse_response, describe_page_images
-
+from tuteur.vision import _parse_response, describe_page_images
 
 # ---------------------------------------------------------------------------
 # _parse_response

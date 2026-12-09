@@ -8,30 +8,31 @@ import asyncio
 import contextlib
 import time
 import uuid
+from pathlib import Path
 from typing import Any
 
 from .assets import Asset
+from .audio import make_tts_from_settings
 from .auth import Principal
 from .config import Settings, get_settings
 from .conversations import ConversationLog, ExchangeKind, InMemoryConversationLog
+from .engagement import EngagementService
 from .errors import NotFound, TutorError, WorkflowTimeout
 from .graph import GraphDependencies, build_tutor_graph, ui_planner
 from .history import Attempt, InMemoryStudentHistory, StudentHistoryStore
 from .integrations import AdapterSet, build_adapters
 from .integrations.contracts import OutcomeReport
-from .audio import make_tts_from_settings
-from .engagement import EngagementService
-from .reporting import ParentReportService, export_pdf
 from .profiles import (
+    SCHOOL_LEVEL_DIFFICULTY,
     InMemoryProfileStore,
     ProfileStore,
     SQLiteProfileStore,
     merge_with_request,
-    needs_to_preferences,
-    SCHOOL_LEVEL_DIFFICULTY,
 )
 from .profiles.models import StudentProfile
+from .reporting import ParentReportService, export_pdf
 from .routing import IntentRouter
+from .safety import SafetyService
 from .schemas.common import AccessibilityPreferences, Difficulty, Workflow
 from .schemas.requests import (
     ActivityOutcome,
@@ -43,7 +44,6 @@ from .schemas.requests import (
 )
 from .schemas.responses import OutcomeAck, ResponseStatus, TutorResponse
 from .schemas.ui import CalloutBlock, UIMeta, UISpec
-from .safety import SafetyService
 from .state import IssuedQuestion, TutorState
 from .store import InMemoryIssuedActivityStore, IssuedActivityStore
 from .telemetry import WORKFLOW_COMPLETED, Telemetry, request_id_var
@@ -61,7 +61,7 @@ class TutorService:
         profiles: ProfileStore | None = None,
         engagement: EngagementService | None = None,
         tts=None,              # TTSAdapter | None
-        parent_reports: "ParentReportService | None" = None,
+        parent_reports: ParentReportService | None = None,
         conversations: ConversationLog | None = None,
         database: Any = None,  # db.Database when accounts are enabled
         courses: Any = None,  # courses.CourseService when accounts are enabled
@@ -412,13 +412,12 @@ class TutorService:
 
     def export_parent_report_pdf(
         self, principal: Principal, report_id: str
-    ) -> "Path":  # type: ignore[name-defined]
+    ) -> Path:
         """Export a previously generated parent report as a PDF asset.
 
         Returns the Path to a temporary PDF file. The caller must serve it
         and delete it after the response is sent.
         """
-        from pathlib import Path
         principal.require_role("parent", "supervisor", "teacher")
         record = self._parent_reports.get_record(report_id)
         if record is None:

@@ -83,16 +83,15 @@ class GraphDependencies:
     intent_router: IntentRouter
     settings: Settings
     telemetry: Telemetry
-    tts: "TTSAdapter | SpeechServiceTTS | None" = None  # optional read-aloud (karaoke)
+    tts: TTSAdapter | SpeechServiceTTS | None = None  # optional read-aloud (karaoke)
 
 
 def _language(state: TutorState) -> str:
     """Resolved language: request field → profile preference → default 'fr'."""
     # 1. Explicit language on the current request
     for key in ("experience", "answer_submission", "recommendation_request", "report_request"):
-        if (request := state.get(key)) is not None:
-            if request.language:
-                return request.language
+        if (request := state.get(key)) is not None and request.language:
+            return request.language
     # 2. Language stored in state from the student profile
     if lang := state.get("student_language"):
         return lang

@@ -10,17 +10,16 @@ indexed columns for fast lookup by subject_ref.
 
 from __future__ import annotations
 
-import json
 import sqlite3
 import threading
 from collections import OrderedDict
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Iterator, Protocol
+from typing import Protocol
 
 from .models import StudentProfile
-
 
 # ---------------------------------------------------------------------------
 # Protocol
@@ -165,8 +164,13 @@ class SQLiteProfileStore:
     @staticmethod
     def _from_row(row: sqlite3.Row) -> StudentProfile:
         from .models import (
-            AgeGroup, CognitiveNeed, HearingNeed,
-            MotorNeed, RenderingPreferences, SchoolLevel, VisionNeed,
+            AgeGroup,
+            CognitiveNeed,
+            HearingNeed,
+            MotorNeed,
+            RenderingPreferences,
+            SchoolLevel,
+            VisionNeed,
         )
         prefs = RenderingPreferences.model_validate_json(row["prefs_json"])
         return StudentProfile(

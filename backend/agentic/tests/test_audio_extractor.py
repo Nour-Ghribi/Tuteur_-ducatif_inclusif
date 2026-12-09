@@ -1,11 +1,12 @@
 """Tests for the TTS text extractor (audio/extractor.py)."""
 from __future__ import annotations
 
-import sys, os
+import os
+import sys
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from tutor_agentic.audio.extractor import extract_text_for_tts, MAX_TTS_CHARS
-
+from tutor_agentic.audio.extractor import MAX_TTS_CHARS, extract_text_for_tts
 
 # ---------------------------------------------------------------------------
 # Helpers — fake block objects

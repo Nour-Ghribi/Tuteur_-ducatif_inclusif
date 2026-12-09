@@ -4,7 +4,7 @@ from pydantic import ValidationError
 from tuteur.prompts import load_prompt
 from tuteur.schemas import QuizItem
 
-BASE = dict(question="?", explanation="car", difficulty="facile", competence="x")
+BASE = {"question": "?", "explanation": "car", "difficulty": "facile", "competence": "x"}
 
 
 def test_valid_qcm():
@@ -30,8 +30,8 @@ def test_vrai_faux_answer():
 @pytest.mark.parametrize("level", ["standard", "simplifie"])
 def test_prompts_render(name, level):
     p = load_prompt(name)
-    kwargs = dict(context="ctx", question="q", n=3, difficulty="facile", types="qcm",
-                  student_answer="a", correct_answer="b", history="aucune")
+    kwargs = {"context": "ctx", "question": "q", "n": 3, "difficulty": "facile", "types": "qcm",
+                  "student_answer": "a", "correct_answer": "b", "history": "aucune"}
     system, user = p.render(level, **kwargs)
     assert "{" not in system and "ctx" in user
     assert p.tag == f"{name}@v{p.version}"

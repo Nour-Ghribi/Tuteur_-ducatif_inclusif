@@ -143,6 +143,10 @@ export const fr = {
   "label.success_rate": "Taux de réussite",
   "label.success_rate_by_topic": "Taux de réussite par notion",
   "label.recent_success": "Réussite récente",
+  "label.curiosity": "Curiosité",
+  "label.persistence": "Persévérance",
+  "label.autonomy": "Autonomie",
+  "label.earned_badges": "Badges obtenus",
   // observed errors: machine codes from the answer-key check; free text from the grader is shown as is
   "obs.selected_incorrect_option": "Tu as choisi une autre réponse que la bonne.",
   "obs.missing_key_terms": "Des mots-clés attendus ne figurent pas dans ta réponse.",

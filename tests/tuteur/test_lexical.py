@@ -19,4 +19,4 @@ def test_bm25_prefers_document_with_rare_query_terms():
 
 def test_rrf_rewards_agreement_between_rankings():
     fused = rrf([["a", "b", "c"], ["b", "c", "a"]])
-    assert [doc for doc, _ in fused][0] == "b"  # 2e + 1er bat 1er + 3e
+    assert next(doc for doc, _ in fused) == "b"  # 2e + 1er bat 1er + 3e

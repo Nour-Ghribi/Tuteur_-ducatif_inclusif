@@ -171,7 +171,39 @@ async def build() -> dict[str, object]:
         telemetry=broken._adapters.generation._telemetry,
     )
     out["fallback"] = await broken.create_experience(STUDENT, ask("Explique"))
+    out["engagement_and_media"] = engagement_and_media(out["progress"])
     return out
+
+
+def engagement_and_media(progress):
+    """Blocks no mock response carries: engagement and badges need the learner ledger with
+    sessions, the video needs the MP4 renderer, and badge_toast is not emitted yet. They are
+    built from the backend's own models (so validated by the same schema) on top of a real
+    progress response, so the frontend still parses and renders every block type."""
+    from tutor_agentic.schemas import ui
+
+    badge = ui.BadgeView(
+        badge_id="curious_explorer", label="Explorateur curieux", icon="compass",
+        tier="bronze", earned_at="2026-12-01",
+    )
+    blocks = [
+        ui.BadgeToastBlock(badges=[badge]),
+        ui.EngagementBlock(
+            axes=[
+                ui.EngagementAxisView(label_code="curiosity", score=0.8, tier="high"),
+                ui.EngagementAxisView(label_code="persistence", score=0.5, tier="medium"),
+                ui.EngagementAxisView(label_code="autonomy", score=0.2, tier="low"),
+            ],
+            sessions_used=4,
+        ),
+        ui.BadgeShelfBlock(badges=[badge]),
+        ui.VideoBlock(
+            asset_id="vid-demo-summary-1", duration_s=42.0, slide_count=5, topic=TOPIC
+        ),
+    ]
+    return progress.model_copy(
+        update={"ui": progress.ui.model_copy(update={"blocks": [*progress.ui.blocks, *blocks]})}
+    )
 
 
 def main(target: Path) -> None:

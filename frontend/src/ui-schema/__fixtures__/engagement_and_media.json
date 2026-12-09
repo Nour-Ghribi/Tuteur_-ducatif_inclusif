@@ -1,0 +1,96 @@
+{
+  "request_id": "baad5af50e0e4102a30690b2132172a1",
+  "workflow": "progress",
+  "intent": "progress",
+  "status": "ok",
+  "ui": {
+    "schema_version": "1.0",
+    "blocks": [
+      {
+        "type": "metric_grid",
+        "metrics": [
+          {
+            "label_code": "attempts",
+            "value": 1.0,
+            "unit": "count"
+          }
+        ]
+      },
+      {
+        "type": "progress",
+        "label_code": "recent_success",
+        "value": 0.0
+      },
+      {
+        "type": "badge_toast",
+        "badges": [
+          {
+            "badge_id": "curious_explorer",
+            "label": "Explorateur curieux",
+            "icon": "compass",
+            "tier": "bronze",
+            "earned_at": "2026-12-01"
+          }
+        ]
+      },
+      {
+        "type": "engagement",
+        "axes": [
+          {
+            "label_code": "curiosity",
+            "score": 0.8,
+            "tier": "high"
+          },
+          {
+            "label_code": "persistence",
+            "score": 0.5,
+            "tier": "medium"
+          },
+          {
+            "label_code": "autonomy",
+            "score": 0.2,
+            "tier": "low"
+          }
+        ],
+        "sessions_used": 4
+      },
+      {
+        "type": "badge_shelf",
+        "title_code": "earned_badges",
+        "badges": [
+          {
+            "badge_id": "curious_explorer",
+            "label": "Explorateur curieux",
+            "icon": "compass",
+            "tier": "bronze",
+            "earned_at": "2026-12-01"
+          }
+        ]
+      },
+      {
+        "type": "video",
+        "asset_id": "vid-demo-summary-1",
+        "duration_s": 42.0,
+        "slide_count": 5,
+        "topic": "photosynthèse"
+      }
+    ],
+    "meta": {
+      "language": null,
+      "grounding": "not_applicable",
+      "sources": [],
+      "verification": null,
+      "simulated": false,
+      "simulated_services": [],
+      "fallback_used": false,
+      "warnings": [],
+      "prompt_version": null,
+      "model_id": null,
+      "presentation": {
+        "layout": "standard",
+        "reading_aid": false
+      }
+    }
+  },
+  "conversation_id": null
+}

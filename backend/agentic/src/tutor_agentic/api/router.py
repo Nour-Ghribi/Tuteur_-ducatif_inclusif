@@ -9,6 +9,7 @@ the team's application (MLOps scaffold) mounts it::
 
 # No ``from __future__ import annotations``: FastAPI must resolve the locally defined
 # ``CurrentPrincipal`` dependency alias at definition time.
+import contextlib
 import uuid
 from typing import Annotated
 
@@ -43,15 +44,13 @@ _ERRORS = {
 
 class _DeleteFileAfterResponse(BackgroundTask):
     """Background task that deletes a temporary file after the response is sent."""
-    def __init__(self, path: "Path") -> None:  # noqa: F821
+    def __init__(self, path: "Path") -> None:
         super().__init__(self._delete, path)
 
     @staticmethod
-    def _delete(path: "Path") -> None:  # noqa: F821
-        try:
+    def _delete(path: "Path") -> None:
+        with contextlib.suppress(Exception):
             path.unlink(missing_ok=True)
-        except Exception:
-            pass
 
 
 def create_tutor_router(service: TutorService, authenticator: Authenticator) -> APIRouter:
@@ -143,7 +142,6 @@ def create_tutor_router(service: TutorService, authenticator: Authenticator) -> 
         Exports the report identified by `report_id` (returned by POST /parent/reports)
         as a PDF file. The report must have been generated in the current server session.
         """
-        import os
 
         from fastapi.responses import FileResponse
         pdf_path = service.export_parent_report_pdf(principal, report_id)

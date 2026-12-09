@@ -1,14 +1,13 @@
 """Tests for the video script generator (backend/agentic/.../video/script.py)."""
 from __future__ import annotations
 
-import sys
 import os
+import sys
 
 # Make the agentic module importable
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend", "agentic", "src"))
 
-from tutor_agentic.video.script import Slide, script_from_content, _duration
-
+from tutor_agentic.video.script import _duration, script_from_content
 
 # ---------------------------------------------------------------------------
 # _duration

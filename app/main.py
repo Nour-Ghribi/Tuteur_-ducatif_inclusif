@@ -20,17 +20,16 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.artifact_registry import get_validated_artifacts
-from app.metrics import observe_request, prometheus_metrics
-from app.telemetry import configure_opentelemetry
-
 # ---------------------------------------------------------------------------
 # Agentic layer wiring
 # ---------------------------------------------------------------------------
 from tutor_agentic.api import mount_tutor_api
 from tutor_agentic.config import get_settings
-from tutor_agentic.schemas.responses import ResponseStatus
 from tutor_agentic.service import TutorService
+
+from app.artifact_registry import get_validated_artifacts
+from app.metrics import observe_request, prometheus_metrics
+from app.telemetry import configure_opentelemetry
 
 APP_NAME = os.getenv("APP_NAME", "Tuteur éducatif inclusif")
 APP_ENV = os.getenv("APP_ENV", os.getenv("TUTOR_ENVIRONMENT", "development"))

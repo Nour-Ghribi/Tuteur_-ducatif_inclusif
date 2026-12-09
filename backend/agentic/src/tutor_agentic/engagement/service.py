@@ -13,6 +13,10 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from tuteur.adaptive.engagement.models import EngagementSnapshot
 
 log = logging.getLogger(__name__)
 
@@ -20,7 +24,7 @@ log = logging.getLogger(__name__)
 @dataclass
 class SessionEngagementResult:
     """What was computed and awarded after a session."""
-    snapshot: "EngagementSnapshot | None"      # type: ignore[name-defined]
+    snapshot: EngagementSnapshot | None
     new_badges: list                            # list[BadgeEvent]
     declared_needs_tags: list[str]             # for LearnerFeatures
 

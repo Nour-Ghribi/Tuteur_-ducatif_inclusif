@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import threading
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
-from typing import Iterable, Literal, Protocol
+from datetime import UTC, datetime
+from typing import Literal, Protocol
 
 Viewer = Literal["teacher", "parent"]
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 @dataclass(frozen=True)

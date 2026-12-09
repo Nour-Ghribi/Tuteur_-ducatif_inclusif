@@ -227,6 +227,14 @@ class TestFullLoopOnModuleAdapters:
 
     @pytest.fixture
     def service(self, make_service, tutor, adapter_kwargs, tmp_path):
+        # With passages, the adapter runs the module's real Tutor: load it and its prompts first,
+        # as the server does at start-up (build_tutor), or the cold import (~0.7 s) exceeds the
+        # 0.2 s adapter timeout of the tests.
+        from tuteur.generation import Tutor  # noqa: F401
+        from tuteur.prompts import load_prompt
+
+        for name in ("answer", "quiz", "remediation"):
+            load_prompt(name)
         return make_service(
             retrieval=TuteurRetrievalAdapter(tutor, AssetRegistry(), tmp_path, **adapter_kwargs),
             generation=TuteurGenerationAdapter(tutor, **adapter_kwargs),
@@ -271,9 +279,10 @@ class TestFullLoopOnModuleAdapters:
             kinds[0] == "quiz_feedback" and "quiz" in kinds and kinds[-1] == "recommendation_card"
         )
         assert wrong.ui.meta.verification.passed
-        remediation_call = next(args for kind, args in tutor.calls if kind == "remediate")
-        assert remediation_call["student_answer"] == "Carotène"  # the text of the option chosen
-        assert remediation_call["correct_answer"] == "Chlorophylle"
+        # with the passages of the error, the module's real Tutor writes the remediation
+        _, prompt, _ = next(c for c in tutor.llm.calls if c[2] == "Remediation")
+        assert "Carotène" in prompt  # the text of the option chosen
+        assert "Chlorophylle" in prompt
 
         exercise = next(b for b in wrong.ui.blocks if b.type == "quiz").questions[0]
         assert exercise.item_type == "short_answer" and exercise.options == []

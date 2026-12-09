@@ -84,9 +84,8 @@ def export_pdf(record, output_path: Path | None = None) -> Path:
     Tries weasyprint first, then reportlab, then plain text.
     """
     if output_path is None:
-        tmp = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False)
-        output_path = Path(tmp.name)
-        tmp.close()
+        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+            output_path = Path(tmp.name)
 
     # --- attempt weasyprint ---
     try:

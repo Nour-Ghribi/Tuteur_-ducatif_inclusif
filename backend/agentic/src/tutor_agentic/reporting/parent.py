@@ -16,23 +16,22 @@ Privacy:
 """
 from __future__ import annotations
 
-import json
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
 from ..schemas.common import Workflow
 from ..schemas.responses import ResponseStatus, TutorResponse
 from ..schemas.ui import (
-    BadgeView,
     BadgeShelfBlock,
+    BadgeView,
     CalloutBlock,
-    MetricGridBlock,
     Metric,
+    MetricGridBlock,
     TextBlock,
-    UISpec,
     UIMeta,
+    UISpec,
 )
 
 
@@ -89,24 +88,14 @@ class ParentReportService:
         eng = self._load_engagement(student_ref)
         badges = self._load_badges(student_ref, period_start)
 
-        if not metrics:
-            spec = UISpec(
-                blocks=[CalloutBlock(tone="info", message_code="no_progress_yet")],
-                meta=UIMeta(),
+        if metrics:
+            narrative, difficulties = self._generate_narrative(
+                metrics, eng, badges, language, period_start, period_end
             )
-            return TutorResponse(
-                request_id=request_id,
-                workflow=Workflow.PARENT_REPORT,
-                intent=Workflow.PARENT_REPORT.value,
-                status=ResponseStatus.OK,
-                ui=spec,
-            )
+        else:
+            narrative, difficulties = "", []
 
-        narrative, difficulties = self._generate_narrative(
-            metrics, eng, badges, language, period_start, period_end
-        )
-
-        # Store for PDF export
+        # Stored for PDF export, also when there is no data yet (the PDF says so)
         record = ReportRecord(
             report_id=request_id,
             student_ref=student_ref,
@@ -120,6 +109,18 @@ class ParentReportService:
             badges=badges,
         )
         self._records[request_id] = record
+
+        if not metrics:
+            return TutorResponse(
+                request_id=request_id,
+                workflow=Workflow.PARENT_REPORT,
+                intent=Workflow.PARENT_REPORT.value,
+                status=ResponseStatus.OK,
+                ui=UISpec(
+                    blocks=[CalloutBlock(tone="info", message_code="no_progress_yet")],
+                    meta=UIMeta(language=language),
+                ),
+            )
 
         blocks = self._build_blocks(narrative, difficulties, metrics, badges)
         spec = UISpec(

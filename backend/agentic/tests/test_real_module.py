@@ -36,7 +36,11 @@ from tutor_agentic.integrations.tuteur_backend import (  # noqa: E402
     TuteurRetrievalAdapter,
 )
 from tutor_agentic.schemas.common import PresentationFormat  # noqa: E402
-from tutor_agentic.schemas.requests import AnswerSubmission, ExperienceRequest, StudentAnswer  # noqa: E402
+from tutor_agentic.schemas.requests import (  # noqa: E402
+    AnswerSubmission,
+    ExperienceRequest,
+    StudentAnswer,
+)
 
 from .fake_tutor import CANNED_LLM  # noqa: E402
 

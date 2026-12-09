@@ -3,10 +3,14 @@
 import os
 from collections.abc import Callable
 from functools import wraps
-from typing import Any
+from typing import Any, ParamSpec, TypeVar
+
+# TypeVar/ParamSpec rather than `def f[**P, R]`: that syntax needs Python 3.12, the project 3.11.
+P = ParamSpec("P")
+R = TypeVar("R")
 
 
-def trace_quiz_generation[**P, R](function: Callable[P, R]) -> Callable[P, R]:
+def trace_quiz_generation(function: Callable[P, R]) -> Callable[P, R]:
     """Trace une fonction seulement lorsqu'un serveur MLflow est configuré."""
 
     @wraps(function)

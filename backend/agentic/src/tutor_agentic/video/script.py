@@ -10,8 +10,7 @@ FlashcardsContent or QuizContent — no LLM call needed here.
 """
 from __future__ import annotations
 
-import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 @dataclass

@@ -22,7 +22,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-
 # ---------------------------------------------------------------------------
 # Enumerations
 # ---------------------------------------------------------------------------
@@ -228,7 +227,7 @@ class ProfileResponse(BaseModel):
     onboarding_complete: bool
 
     @classmethod
-    def from_profile(cls, p: StudentProfile) -> "ProfileResponse":
+    def from_profile(cls, p: StudentProfile) -> ProfileResponse:
         return cls(
             subject_ref=p.subject_ref,
             age_group=p.age_group,

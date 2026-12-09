@@ -14,4 +14,4 @@ generate_video graph node is a no-op (video block is simply not added).
 from .renderer import render_slides_to_mp4
 from .script import Slide, script_from_content
 
-__all__ = ["Slide", "script_from_content", "render_slides_to_mp4"]
+__all__ = ["Slide", "render_slides_to_mp4", "script_from_content"]

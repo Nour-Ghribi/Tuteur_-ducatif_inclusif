@@ -2,12 +2,9 @@
 from __future__ import annotations
 
 import pytest
-
-from tuteur.adaptive.engagement.models import EngagementSnapshot, _tier
-from tuteur.adaptive.engagement.badge_engine import BadgeEngine, _load_definitions
-from tuteur.adaptive.engagement.computer import EngagementComputer
 from tuteur.adaptive.database import SQLiteRepository
-
+from tuteur.adaptive.engagement.badge_engine import BadgeEngine, _load_definitions
+from tuteur.adaptive.engagement.models import EngagementSnapshot, _tier
 
 # ---------------------------------------------------------------------------
 # _tier helper

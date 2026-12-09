@@ -17,7 +17,6 @@ The colour scheme respects the platform's design tokens.
 from __future__ import annotations
 
 import logging
-import textwrap
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -50,7 +49,7 @@ def _get_font(size: int, bold: bool = False):
     for path in candidates:
         try:
             return ImageFont.truetype(path, size)
-        except (IOError, OSError):
+        except OSError:
             pass
     return ImageFont.load_default()
 
@@ -100,7 +99,6 @@ def render_slide_to_image(slide, index: int, total: int):
     body_font = _get_font(26)
     body_text = slide.body or ""
     body_y = HEADER_H + PADDING
-    max_body_h = H - HEADER_H - FOOTER_H - 2 * PADDING
     max_w = W - 2 * PADDING
     lines: list[str] = []
     for para in body_text.split("\n\n"):
@@ -140,16 +138,16 @@ def render_slides_to_mp4(slides: list, output_path: Path) -> Path:
         If Pillow or moviepy is not installed.
     """
     try:
+        import moviepy.editor as mpy
         from PIL import Image  # noqa: F401 — verify available
-        import moviepy.editor as mpy  # noqa: F401
     except ImportError as exc:
         raise ImportError(
             f"Video generation requires Pillow and moviepy: {exc}. "
             "Install with: pip install pillow moviepy"
         ) from exc
 
-    import numpy as np
     import moviepy.editor as mpy
+    import numpy as np
 
     total = len(slides)
     clips = []

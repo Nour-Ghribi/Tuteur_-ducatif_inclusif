@@ -34,7 +34,15 @@ function EngagementAxis({ axis }: { axis: Axis }) {
           {tierLabel}
         </span>
       </div>
-      <div className="engagement-bar-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+      <div
+        className="engagement-bar-track"
+        role="progressbar"
+        aria-label={label}
+        aria-valuetext={`${pct}% — ${tierLabel}`}
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
         <div
           className="engagement-bar-fill"
           style={{

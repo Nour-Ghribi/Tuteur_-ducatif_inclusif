@@ -20,9 +20,9 @@ class FakeLLM(LLM):
         self.model = "fake-llm"
 
     def chat(self, system, user, json_mode=False):
-        item = dict(type="vrai_faux", question="La chlorophylle est verte.", choices=["Vrai", "Faux"],
-                    answer="Vrai", explanation="Elle réfléchit le vert.", difficulty="facile",
-                    competence="chlorophylle", source_pages=[1])
+        item = {"type": "vrai_faux", "question": "La chlorophylle est verte.", "choices": ["Vrai", "Faux"],
+                    "answer": "Vrai", "explanation": "Elle réfléchit le vert.", "difficulty": "facile",
+                    "competence": "chlorophylle", "source_pages": [1]}
         return json.dumps({"items": [item]})
 
 

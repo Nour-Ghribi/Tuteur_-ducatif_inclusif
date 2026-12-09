@@ -1,12 +1,9 @@
 """Tests for the ParentReportService."""
 from __future__ import annotations
 
-import pytest
-
 from tutor_agentic.reporting.parent import ParentReportService
 from tutor_agentic.schemas.common import Workflow
 from tutor_agentic.schemas.responses import ResponseStatus
-
 
 # ---------------------------------------------------------------------------
 # No-data case (no ledger)

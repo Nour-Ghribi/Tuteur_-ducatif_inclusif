@@ -3,7 +3,14 @@
 import csv
 from pathlib import Path
 
+import pytest
+
 DATASET_PATH = Path("data/raw/course_catalog.csv")
+# The catalogue is versioned with DVC (remote on the MLOps machine), not with git: checked
+# wherever it has been pulled (`dvc pull`), skipped elsewhere (CI, fresh clones).
+pytestmark = pytest.mark.skipif(
+    not DATASET_PATH.exists(), reason="data/raw/course_catalog.csv not pulled (DVC)"
+)
 FORBIDDEN_PERSONAL_FIELDS = {
     "student_name",
     "student_id",

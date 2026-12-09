@@ -1,7 +1,11 @@
 import json
 from pathlib import Path
 
-from orchestration.tuteur_pipelines import evaluation_pipeline, rag_pipeline, rl_pipeline
+from orchestration.tuteur_pipelines import (
+    evaluation_pipeline,
+    rag_pipeline,
+    rl_pipeline,
+)
 
 
 def _create_inputs(root: Path) -> None:

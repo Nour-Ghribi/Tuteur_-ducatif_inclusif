@@ -236,6 +236,12 @@ class BadgeEngine:
         # Direct write (SQLiteRepository doesn't have a generic execute,
         # so we use its internal connection helper via a small shim)
         with self._repo.connect() as conn:
+            # badge_events.student_id references students(id): a learner's first badge can come
+            # before any other record of them (same rule as the repository's other writes).
+            conn.execute(
+                "INSERT OR IGNORE INTO students VALUES (?, ?)",
+                (event.student_id, event.earned_at.isoformat()),
+            )
             conn.execute(
                 """INSERT OR IGNORE INTO badge_events
                    (id, student_id, badge_id, tier, earned_at, context_json)
