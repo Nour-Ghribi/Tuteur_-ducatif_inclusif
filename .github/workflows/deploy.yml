@@ -24,7 +24,6 @@ concurrency:
 env:
   REGISTRY: ghcr.io
   IMAGE_API: ghcr.io/${{ github.repository_owner }}/tuteur-inclusif-api
-  IMAGE_RL:  ghcr.io/${{ github.repository_owner }}/tuteur-inclusif-rl
 
 jobs:
   # ─────────────────────────────────────────────────────────────
@@ -36,8 +35,13 @@ jobs:
     timeout-minutes: 30
     outputs:
       image-tag: ${{ steps.meta.outputs.version }}
+      image-owner: ${{ steps.owner.outputs.value }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Normalize image owner
+        id: owner
+        run: echo "value=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
@@ -72,8 +76,8 @@ jobs:
           file: backend/rl/Dockerfile
           push: true
           tags: |
-            ${{ env.IMAGE_RL }}:${{ steps.meta.outputs.version }}
-            ${{ env.IMAGE_RL }}:latest
+            ghcr.io/${{ steps.owner.outputs.value }}/tuteur-inclusif-rl:${{ steps.meta.outputs.version }}
+            ghcr.io/${{ steps.owner.outputs.value }}/tuteur-inclusif-rl:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -86,6 +90,9 @@ jobs:
     runs-on: ubuntu-latest
     environment: staging
     timeout-minutes: 15
+    env:
+      IMAGE_API: ghcr.io/${{ needs.build-and-push.outputs.image-owner }}/tuteur-inclusif-api
+      IMAGE_RL: ghcr.io/${{ needs.build-and-push.outputs.image-owner }}/tuteur-inclusif-rl
     # Requires: STAGING_HOST, STAGING_SSH_KEY secrets
     steps:
       - uses: actions/checkout@v4
@@ -121,6 +128,9 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 20
+    env:
+      IMAGE_API: ghcr.io/${{ needs.build-and-push.outputs.image-owner }}/tuteur-inclusif-api
+      IMAGE_RL: ghcr.io/${{ needs.build-and-push.outputs.image-owner }}/tuteur-inclusif-rl
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'production'
     steps:
       - uses: actions/checkout@v4
