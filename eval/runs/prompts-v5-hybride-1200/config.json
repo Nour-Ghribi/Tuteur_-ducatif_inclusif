@@ -10,5 +10,7 @@
   "top_k": 5,
   "search_mode": "hybride",
   "chunk_size": 1200,
+  "query_rewrite": false,
+  "rerank_model": "",
   "started": "2026-12-08T20:00:21"
 }

@@ -10,9 +10,11 @@
   "top_k": 5,
   "search_mode": "hybride",
   "chunk_size": 1200,
+  "query_rewrite": false,
+  "rerank_model": "",
   "judge": "qwen/qwen3.8-27b",
   "judge_mode": "leger",
-  "date": "2026-12-08T20:00:21",
+  "date": "2026-12-08T22:17:33",
   "summary": {
     "retrieval": {
       "hit@1": 0.7169811320754716,
@@ -31,7 +33,7 @@
     "standard": {
       "faithfulness": 0.99225931301403,
       "answer_relevancy": 0.9622641509433962,
-      "answer_correctness": 0.9056603773584906,
+      "answer_correctness": 0.9528301886792453,
       "citation_rate": 0.9811320754716981,
       "citation_validity": 0.971830985915493,
       "citation_hit_pdf": 0.9302325581395349,
@@ -41,9 +43,9 @@
       "refusal_rate_out_of_scope": 1
     },
     "simplifie": {
-      "faithfulness": 0.9874213836477987,
-      "answer_relevancy": 0.9528301886792453,
-      "answer_correctness": 0.9150943396226415,
+      "faithfulness": 0.9905660377358491,
+      "answer_relevancy": 0.9622641509433962,
+      "answer_correctness": 0.9622641509433962,
       "citation_rate": 0.9811320754716981,
       "citation_validity": 0.9929078014184397,
       "citation_hit_pdf": 0.9302325581395349,

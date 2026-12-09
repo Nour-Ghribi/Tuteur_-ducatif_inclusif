@@ -15,7 +15,8 @@
     "faithfulness": 1.0,
     "answer_relevancy": 1.0,
     "answer_correctness": 1.0,
-    "unsupported_claims": []
+    "unsupported_claims": [],
+    "reference": "De lumière, d'eau et de dioxyde de carbone."
   },
   "photo-04": {
     "faithfulness": 1.0,
@@ -27,7 +28,8 @@
     "faithfulness": 1.0,
     "answer_relevancy": 1.0,
     "answer_correctness": 1.0,
-    "unsupported_claims": []
+    "unsupported_claims": [],
+    "reference": "Du glucose et du dioxygène."
   },
   "photo-06": {
     "faithfulness": 1.0,
@@ -99,7 +101,8 @@
     "faithfulness": 1.0,
     "answer_relevancy": 1.0,
     "answer_correctness": 1.0,
-    "unsupported_claims": []
+    "unsupported_claims": [],
+    "reference": "Par un URI."
   },
   "ws-02": {
     "faithfulness": 1.0,
@@ -128,8 +131,9 @@
   "soa-02": {
     "faithfulness": 1.0,
     "answer_relevancy": 1.0,
-    "answer_correctness": 0.5,
-    "unsupported_claims": []
+    "answer_correctness": 1.0,
+    "unsupported_claims": [],
+    "reference": "Identification, spécification, développement et gestion."
   },
   "soa-03": {
     "faithfulness": 1.0,
@@ -140,8 +144,9 @@
   "soa-04": {
     "faithfulness": 1.0,
     "answer_relevancy": 1.0,
-    "answer_correctness": 0.5,
-    "unsupported_claims": []
+    "answer_correctness": 1.0,
+    "unsupported_claims": [],
+    "reference": "Oui : la SOA est un ensemble de concepts qui peut se mettre en œuvre sans services web."
   },
   "soa-05": {
     "faithfulness": 1.0,
@@ -170,8 +175,9 @@
   "wsdl-02": {
     "faithfulness": 1.0,
     "answer_relevancy": 1.0,
-    "answer_correctness": 0.5,
-    "unsupported_claims": []
+    "answer_correctness": 1.0,
+    "unsupported_claims": [],
+    "reference": "Un ensemble d'opérations."
   },
   "wsdl-03": {
     "faithfulness": 1.0,
@@ -183,7 +189,8 @@
     "faithfulness": 1.0,
     "answer_relevancy": 1.0,
     "answer_correctness": 1.0,
-    "unsupported_claims": []
+    "unsupported_claims": [],
+    "reference": "Il lie un portType à un protocole concret (par exemple SOAP, HTTP, MIME)."
   },
   "wsdl-05": {
     "faithfulness": 1.0,
@@ -195,13 +202,15 @@
     "faithfulness": 1.0,
     "answer_relevancy": 1.0,
     "answer_correctness": 1.0,
-    "unsupported_claims": []
+    "unsupported_claims": [],
+    "reference": "Non, ils sont générés par des outils."
   },
   "wsdl-07": {
     "faithfulness": 1.0,
     "answer_relevancy": 1.0,
     "answer_correctness": 1.0,
-    "unsupported_claims": []
+    "unsupported_claims": [],
+    "reference": "Ariba, IBM et Microsoft."
   },
   "soap-01": {
     "faithfulness": 1.0,
@@ -212,8 +221,9 @@
   "soap-02": {
     "faithfulness": 1.0,
     "answer_relevancy": 1.0,
-    "answer_correctness": 0.5,
-    "unsupported_claims": []
+    "answer_correctness": 1.0,
+    "unsupported_claims": [],
+    "reference": "Non, elle est optionnelle."
   },
   "soap-03": {
     "faithfulness": 1.0,
@@ -230,14 +240,16 @@
   "soap-05": {
     "faithfulness": 1.0,
     "answer_relevancy": 1.0,
-    "answer_correctness": 0.5,
-    "unsupported_claims": []
+    "answer_correctness": 1.0,
+    "unsupported_claims": [],
+    "reference": "HTTP (appels synchrones) et SMTP (appels asynchrones)."
   },
   "soap-06": {
     "faithfulness": 1.0,
     "answer_relevancy": 1.0,
     "answer_correctness": 1.0,
-    "unsupported_claims": []
+    "unsupported_claims": [],
+    "reference": "Grâce à l'attribut SOAPAction."
   },
   "soap-07": {
     "faithfulness": 1.0,
@@ -287,7 +299,8 @@
     "faithfulness": 1.0,
     "answer_relevancy": 1.0,
     "answer_correctness": 1.0,
-    "unsupported_claims": []
+    "unsupported_claims": [],
+    "reference": "À éviter les collisions de noms entre éléments ou attributs venant de vocabulaires différents."
   },
   "xml-05": {
     "faithfulness": 1.0,

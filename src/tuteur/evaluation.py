@@ -483,7 +483,7 @@ def run(
     if settings.query_rewrite and rewrite_available():
         prompts.append(f"{load_prompt('rewrite').tag}:{tutor.rewriter.model}")
     # Numéro du snapshot = plus haute version présente (answer@v3 + styles@v4 -> prompts-v4).
-    snapshot = max(int(tag.rsplit("@v", 1)[1]) for tag in prompts)
+    snapshot = max(int(re.search(r"@v(\d+)", tag).group(1)) for tag in prompts)  # « rewrite@v6:modèle » compris
     label = label or f"prompts-v{snapshot}" + (
         "" if settings.search_mode == "dense" else f"-{settings.search_mode}")
     rd = RunDir(label)
