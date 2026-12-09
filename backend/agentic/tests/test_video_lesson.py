@@ -20,6 +20,7 @@ from tutor_agentic.routing.router import IntentRouter
 from tutor_agentic.schemas.common import AccessibilityPreferences, PresentationFormat
 from tutor_agentic.schemas.requests import ExperienceRequest
 from tutor_agentic.service import TutorService
+from tutor_agentic.video import lesson_mp4
 
 
 def _png() -> bytes:
@@ -62,6 +63,32 @@ class FakeSpeech:
         )
 
 
+_REAL_RENDER = lesson_mp4.render_lesson_mp4
+
+
+@pytest.fixture(autouse=True)
+def rendered(monkeypatch, tmp_path: Path) -> list:
+    """The MP4 render, faked here (ffmpeg is slow to start); the ``real_render`` tests run it."""
+    calls: list = []
+
+    def fake(title, scenes, directory, *, credit=None):
+        calls.append({"title": title, "scenes": scenes, "credit": credit})
+        directory.mkdir(parents=True, exist_ok=True)
+        path = directory / "lesson-fake.mp4"
+        path.write_bytes(b"\x00\x00\x00\x18ftypmp42")
+        return path, 1234
+
+    monkeypatch.setattr(lesson_mp4, "render_lesson_mp4", fake)
+    return calls
+
+
+@pytest.fixture
+def real_render(monkeypatch) -> None:
+    if lesson_mp4.shutil.which("ffmpeg") is None:
+        pytest.importorskip("imageio_ffmpeg")
+    monkeypatch.setattr(lesson_mp4, "render_lesson_mp4", _REAL_RENDER)
+
+
 @pytest.fixture
 def lesson_service(make_adapters, telemetry, settings: Settings, tmp_path: Path):
     def factory(generator=None, speech=None, profile=None) -> TutorService:
@@ -99,6 +126,75 @@ def _request(**preferences) -> ExperienceRequest:
 async def test_videos_are_recognised(message):
     decision = await IntentRouter().decide(message, None)
     assert decision.intent is Intent.VIDEO_LESSON
+
+
+async def test_the_scenes_become_one_mp4_to_play_and_download(lesson_service, student, rendered):
+    service = lesson_service(FakeGenerator(), FakeSpeech())
+    response = await service.create_experience(student, _request())
+
+    lesson = response.ui.blocks[0]
+    video = service._adapters.assets.get(lesson.video_asset_id)
+    assert video.content_type == "video/mp4" and lesson.video_duration_ms == 1234
+    (call,) = rendered
+    assert call["title"] == lesson.title and call["credit"] == lesson.credit
+    for media, scene in zip(call["scenes"], lesson.scenes, strict=True):
+        assert media.heading == scene.heading and media.narration == scene.narration
+        assert media.image.is_file() and media.audio.is_file()  # the files of the scene
+        assert [w.text for w in media.words] == scene.narration.split()
+
+
+async def test_without_the_mp4_the_scenes_are_played_one_by_one(
+    lesson_service, student, monkeypatch
+):
+    def broken(*_, **__):
+        raise lesson_mp4.VideoRenderUnavailable("ffmpeg not found")
+
+    monkeypatch.setattr(lesson_mp4, "render_lesson_mp4", broken)
+    response = await lesson_service(FakeGenerator(), FakeSpeech()).create_experience(
+        student, _request()
+    )
+    lesson = response.ui.blocks[0]
+    assert lesson.video_asset_id is None and lesson.scenes[0].audio_asset_id
+
+
+async def test_a_script_that_needs_shaping_keeps_the_scene_player(rendered):
+    from tutor_agentic.video.lesson_mp4 import can_render
+
+    assert can_render("fr") and can_render("en-GB") and not can_render("ar")
+
+
+def _wav(seconds: float) -> bytes:
+    import wave
+
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(24000)
+        out.writeframes(b"\x00\x00" * int(24000 * seconds))
+    return buffer.getvalue()
+
+
+class WavSpeech(FakeSpeech):
+    def synthesize(self, text, speed=None, karaoke=False, language=None) -> TTSResult:
+        words = text.split()[:6]
+        return TTSResult(
+            audio_bytes=_wav(1.2),
+            duration_ms=1200,
+            word_timestamps=[WordTimestamp(w, 200 * i, 200 * i + 180) for i, w in enumerate(words)],
+            mime_type="audio/wav",
+        )
+
+
+async def test_a_real_mp4_with_sound_and_burned_subtitles(lesson_service, student, real_render):
+    service = lesson_service(FakeGenerator(), WavSpeech())
+    lesson = (await service.create_experience(student, _request())).ui.blocks[0]
+
+    video = service._adapters.assets.get(lesson.video_asset_id)
+    data = video.path.read_bytes()
+    assert data[4:8] == b"ftyp" and b"avc1" in data and b"mp4a" in data  # H.264 + AAC
+    expected = 2500 + len(lesson.scenes) * (1200 + 700)  # title card, then narration + pause
+    assert abs(lesson.video_duration_ms - expected) < 100
 
 
 async def test_every_scene_gets_its_illustration_and_timed_narration(lesson_service, student):

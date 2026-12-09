@@ -8,15 +8,17 @@
  * - Screen-reader accessible: aria-label on the video element.
  * - Graceful loading/error states.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useActions } from "../api/ActionsContext";
 import { t } from "../i18n";
 import type { BlockOf } from "../ui-schema/schema";
+import { DownloadLink, SpeedControl, fileSlug } from "./MediaTools";
 
 type Props = { block: BlockOf<"video"> };
 
 export function VideoPlayer({ block }: Props) {
   const actions = useActions();
+  const videoRef = useRef<HTMLVideoElement>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -63,12 +65,17 @@ export function VideoPlayer({ block }: Props) {
         </div>
       ) : (
         <video
+          ref={videoRef}
           src={url}
           controls
           aria-label={`${t("video.player_label")} : ${block.topic}`}
           style={{ width: "100%", borderRadius: "8px" }}
         />
       )}
+      <div className="lesson-video-tools">
+        <SpeedControl media={videoRef} />
+        {url && <DownloadLink url={url} filename={`${fileSlug(block.topic)}.mp4`} label={t("media.download_video")} />}
+      </div>
       <figcaption className="video-caption">
         <strong>{block.topic}</strong>
         {metaLabel && <span className="muted"> · {metaLabel}</span>}

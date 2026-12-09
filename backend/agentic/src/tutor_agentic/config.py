@@ -82,6 +82,9 @@ class Settings(BaseSettings):
     # Set video_enabled=true to generate a short video after explanations.
     video_enabled: bool = False
     video_max_slides: int = Field(12, ge=2, le=20)
+    # The explanatory video as one MP4: past this, the lesson is sent with its scene player
+    # (the whole request must fit in graph_timeout_s).
+    video_render_timeout_s: float = Field(45.0, gt=0, le=240)
 
     # Diffusion service (backend/diffusion): text-to-image for visual summaries. Unset: the
     # summary picture is drawn without illustration (title and key points only).

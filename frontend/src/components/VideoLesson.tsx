@@ -1,24 +1,96 @@
 /**
- * VideoLesson — plays an explanatory video made of scenes, in the browser.
+ * VideoLesson — the explanatory video.
  *
- * Each scene is an illustration (diffusion service) and a narration (speech service) whose words
- * are timed: the subtitles are real text with the spoken word highlighted (karaoke), so they can
- * be enlarged, translated or read by a screen reader, unlike subtitles burned into a video file.
+ * When the backend could render it, the lesson is one MP4 file (illustrations with a slow zoom,
+ * narration, karaoke subtitles burned in): a real video player, with playback speeds and a
+ * download button. The transcript (a steps block under the player) keeps the text accessible.
  *
- * - The narration of a scene ends → the next scene starts (while playing).
- * - A scene without narration (speech service down) waits for the student: "Next".
- * - Clicking a subtitle word replays from that word.
- * - The transcript (a steps block) is rendered under the player by the planner.
+ * Otherwise (no ffmpeg, Arabic script) the scenes are played in the browser, ScenePlayer:
+ * - each scene is an illustration and a narration whose words are timed; the subtitles are real
+ *   text with the spoken word highlighted (karaoke);
+ * - the narration of a scene ends → the next scene starts (while playing);
+ * - a scene without narration (speech service down) waits for the student: "Next";
+ * - clicking a subtitle word replays from that word.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useActions } from "../api/ActionsContext";
 import { t } from "../i18n";
 import type { BlockOf } from "../ui-schema/schema";
 import { activeWordIndex } from "./AudioPlayer";
+import { DownloadLink, SpeedControl, fileSlug } from "./MediaTools";
 
 type Props = { block: BlockOf<"video_lesson"> };
 
 export function VideoLesson({ block }: Props) {
+  return block.video_asset_id ? (
+    <LessonVideo block={block} assetId={block.video_asset_id} />
+  ) : (
+    <ScenePlayer block={block} />
+  );
+}
+
+function LessonVideo({ block, assetId }: Props & { assetId: string }) {
+  const actions = useActions();
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!actions) return;
+    let cancelled = false;
+    let created: string | null = null;
+    actions
+      .loadAsset(assetId)
+      .then((u) => {
+        created = u;
+        if (!cancelled) setUrl(u);
+      })
+      .catch(() => !cancelled && setFailed(true));
+    return () => {
+      cancelled = true;
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [actions, assetId]);
+
+  // the file could not be fetched: the scenes still play in the browser
+  if (failed) return <ScenePlayer block={block} />;
+
+  return (
+    <figure
+      className="video-lesson lesson-video"
+      lang={block.language ?? undefined}
+      aria-label={t("lesson.label", { title: block.title })}
+    >
+      {url ? (
+        <video ref={videoRef} src={url} controls playsInline preload="metadata" className="lesson-video-player">
+          {t("lesson.no_video_support")}
+        </video>
+      ) : (
+        <div className="video-loading" role="status" aria-busy="true">
+          {t("video.loading")}
+        </div>
+      )}
+      <div className="lesson-video-tools">
+        <SpeedControl media={videoRef} />
+        {url && <DownloadLink url={url} filename={`${fileSlug(block.title)}.mp4`} label={t("media.download_video")} />}
+      </div>
+      <figcaption>
+        <strong>{block.title}</strong>
+        {block.video_duration_ms > 0 && (
+          <span className="muted"> · {formatDuration(block.video_duration_ms)}</span>
+        )}
+        {block.credit && <span className="video-lesson-credit"> · {block.credit}</span>}
+      </figcaption>
+    </figure>
+  );
+}
+
+function formatDuration(ms: number): string {
+  const seconds = Math.round(ms / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function ScenePlayer({ block }: Props) {
   const actions = useActions();
   const audioRef = useRef<HTMLAudioElement>(null);
   const rafRef = useRef<number>(0);
@@ -168,6 +240,7 @@ export function VideoLesson({ block }: Props) {
           {t("lesson.scene", { n: String(index + 1), total: String(block.scenes.length) })}
         </span>
       </div>
+      <SpeedControl media={audioRef} />
 
       <figcaption>
         <strong>{block.title}</strong>

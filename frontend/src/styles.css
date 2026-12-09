@@ -2073,6 +2073,66 @@ th {
   font-size: 0.9rem;
 }
 
+/* --- the lesson as one MP4, playback speed, download ------------------------------------- */
+.lesson-video-player {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius);
+  background: #000;
+}
+.lesson-video-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-block: 0.6rem;
+}
+.speed-control {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+.speed-control-label {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-inline-end: 0.2rem;
+}
+.speed-button {
+  min-width: 2.9rem;
+  min-height: 2.25rem; /* touch target */
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--border, #d1d5db);
+  border-radius: 999px;
+  background: var(--surface, #fff);
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.speed-button[aria-pressed="true"] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.speed-button:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+.download-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  text-decoration: none;
+  margin-inline-start: auto;
+}
+.figure .download-link {
+  margin-block-start: 0.5rem;
+}
+
 /* --- safety alerts (teacher Alerts page, parent space) ------------------------------------- */
 .alert-list {
   list-style: none;

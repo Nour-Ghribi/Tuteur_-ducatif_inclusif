@@ -5,7 +5,7 @@
  * - Fetches the audio asset via the authenticated API (bearer token).
  * - Standard HTML5 <audio> controls (play/pause/seek/volume).
  * - Karaoke mode: highlights the current word as audio plays.
- * - Speed display (read-only — the speed was fixed at generation time).
+ * - Playback speed buttons (0.75× … 2×), on top of the speed chosen at generation time.
  * - Screen-reader accessible: aria-live region announces the current word.
  *
  * The karaoke highlight follows the measured word timings (speech service):
@@ -18,6 +18,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useActions } from "../api/ActionsContext";
 import { t } from "../i18n";
 import type { BlockOf } from "../ui-schema/schema";
+import { SpeedControl } from "./MediaTools";
 
 type Props = { block: BlockOf<"audio"> };
 
@@ -127,13 +128,6 @@ export function AudioPlayer({ block }: Props) {
 
   return (
     <div className="audio-player" lang={block.language ?? undefined}>
-      {/* Speed badge */}
-      {block.speed !== 1.0 && (
-        <span className="audio-speed-badge" aria-label={t("audio.speed", { speed: String(block.speed) })}>
-          {block.speed.toFixed(1)}×
-        </span>
-      )}
-
       {/* Native audio controls */}
       <audio
         ref={audioRef}
@@ -144,6 +138,7 @@ export function AudioPlayer({ block }: Props) {
         onEnded={onEnded}
         aria-label={t("audio.player_label")}
       />
+      <SpeedControl media={audioRef} />
 
       {/* Karaoke transcript */}
       {hasKaraoke && (

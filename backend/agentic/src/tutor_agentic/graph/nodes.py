@@ -730,10 +730,57 @@ class TutorNodes:
             if any(s.image_asset_id for s in scenes)
             else None
         )
+        video_id, video_ms = await self._lesson_video(content.title, scenes, language, credit)
         block = ui.VideoLessonBlock(
-            title=content.title, scenes=scenes, language=language, credit=credit
+            title=content.title,
+            scenes=scenes,
+            language=language,
+            credit=credit,
+            video_asset_id=video_id,
+            video_duration_ms=video_ms,
         )
         return {"lesson_block": block, "warnings": warnings}
+
+    async def _lesson_video(self, title: str, scenes, language: str, credit: str | None):
+        """The scenes as one MP4 (to play, slow down and download); (None, 0) when it cannot be
+        made: the browser then plays the scenes one after the other."""
+        from ..video.lesson_mp4 import (
+            SceneMedia,
+            VideoRenderUnavailable,
+            Word,
+            can_render,
+            render_lesson_mp4,
+        )
+
+        if not can_render(language) or not any(s.image_asset_id or s.audio_asset_id for s in scenes):
+            return None, 0
+        assets = self._deps.adapters.assets
+
+        def file(asset_id):
+            asset = assets.get(asset_id) if asset_id else None
+            return asset.path if asset else None
+
+        media = [
+            SceneMedia(
+                heading=s.heading,
+                narration=s.narration,
+                image=file(s.image_asset_id),
+                audio=file(s.audio_asset_id),
+                duration_ms=s.duration_ms,
+                words=[Word(w.word, w.start_ms, w.end_ms) for w in s.word_timestamps],
+            )
+            for s in scenes
+        ]
+        directory = self._deps.settings.images_dir / "lessons"
+        try:
+            path, duration_ms = await asyncio.wait_for(
+                asyncio.to_thread(render_lesson_mp4, title, media, directory, credit=credit),
+                timeout=self._deps.settings.video_render_timeout_s,
+            )
+        except (VideoRenderUnavailable, OSError, ValueError, TimeoutError):
+            log.warning("lesson video not rendered, scenes played instead", exc_info=True)
+            return None, 0
+        return assets.register(path).asset_id, duration_ms
 
     async def _lesson_scene(self, scene, language: str, speed: float, audience: str):
         """One scene's media; returns (view, illustration ok, narration ok)."""

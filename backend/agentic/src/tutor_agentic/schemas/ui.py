@@ -316,13 +316,17 @@ class VideoSceneView(StrictModel):
 
 
 class VideoLessonBlock(StrictModel):
-    """Explanatory video played in the browser: scenes in order, karaoke subtitles in real text."""
+    """Explanatory video: one MP4 file (``video_asset_id``, karaoke subtitles burned in) when it
+    could be rendered, else the scenes played in order by the browser. The scenes' text is the
+    transcript either way."""
 
     type: Literal["video_lesson"] = "video_lesson"
     title: bounded(120)
     scenes: list[VideoSceneView] = Field(min_length=1, max_length=8)
     language: bounded(10) | None = None
     credit: bounded(200) | None = None
+    video_asset_id: Identifier | None = None
+    video_duration_ms: int = Field(0, ge=0)
 
 
 UIBlock = Annotated[

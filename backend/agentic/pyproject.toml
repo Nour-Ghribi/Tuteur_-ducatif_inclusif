@@ -21,12 +21,15 @@ dependencies = [
 [project.optional-dependencies]
 # colour adaptation (daltonize) and image handling
 inclusion = ["numpy>=1.26", "pillow>=10"]
+# the explanatory video as one MP4 file (static ffmpeg build, no system install)
+media = ["pillow>=10", "imageio-ffmpeg>=0.5"]
 # PostgreSQL driver: TUTOR_DATABASE_URL=postgresql+psycopg://user:password@host/tutor
 postgres = ["psycopg[binary]>=3.1"]
 # the GenAI + RAG module, installed from the repository root: pip install -e ../..
 dev = [
     "numpy>=1.26",
     "pillow>=10",
+    "imageio-ffmpeg>=0.5",
     "uvicorn>=0.30",
     "pytest>=8",
     "pytest-asyncio>=0.24",

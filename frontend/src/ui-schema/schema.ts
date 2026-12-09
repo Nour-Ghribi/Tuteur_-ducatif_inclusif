@@ -191,6 +191,9 @@ export const VideoLessonBlock = z.object({
   scenes: z.array(VideoSceneView).min(1).max(8),
   language: text(10).nullish(),
   credit: text(200).nullish(),
+  // the scenes as one MP4 (subtitles burned in); absent: the browser plays the scenes in order
+  video_asset_id: id.nullish(),
+  video_duration_ms: z.number().int().min(0).default(0),
 });
 
 export const UIBlock = z.discriminatedUnion("type", [

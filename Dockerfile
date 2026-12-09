@@ -29,6 +29,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
         "pyyaml>=6" \
         "numpy>=1.26" \
         "pillow>=10" \
+        "imageio-ffmpeg>=0.5" \
         "sqlalchemy>=2.0,<3" \
         "alembic>=1.13,<2" \
         "python-multipart>=0.0.9" \
