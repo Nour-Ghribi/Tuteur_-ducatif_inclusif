@@ -100,10 +100,23 @@ def _language(state: TutorState) -> str:
     return "fr"
 
 
+# The tone of a level when only the age group is known (e.g. a child: primary).
+_LEVEL_FOR_AGE = {
+    "child": "primary",
+    "middle": "middle",
+    "high": "high",
+    "university": "university",
+    "adult": "adult_learning",
+}
+
+
 def _school_level(state: TutorState) -> str:
-    """Resolved school level for prompt tone, from TutorState (loaded from profile)."""
+    """Resolved school level for prompt tone, from TutorState (loaded from profile): the
+    declared school level, else the one of the student's age group, else middle."""
     if sl := state.get("school_level"):
         return sl.value if hasattr(sl, "value") else str(sl)
+    if age := state.get("age_group"):
+        return _LEVEL_FOR_AGE.get(age.value if hasattr(age, "value") else str(age), "middle")
     return "middle"
 
 

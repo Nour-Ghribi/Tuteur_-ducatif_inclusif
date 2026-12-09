@@ -27,8 +27,15 @@ _FALLBACK_STYLES = {
 }
 
 _FALLBACK_SCHOOL_LEVELS = {
-    "primary": "Tu t'adresses à un enfant de primaire. Phrases très courtes, mots simples.",
-    "middle": "Tu t'adresses à un élève de collège. Langage clair et direct.",
+    "primary": (
+        "Tu t'adresses à un enfant de primaire. Sois doux et chaleureux. L'essentiel seulement, "
+        "phrases très courtes, mots simples. Compare chaque idée nouvelle à son monde : "
+        "« Pense à … comme à … »."
+    ),
+    "middle": (
+        "Tu t'adresses à un élève de collège. Langage clair et direct, une comparaison de la vie "
+        "quotidienne pour chaque notion abstraite."
+    ),
     "high": "Tu t'adresses à un lycéen. Tu peux utiliser les termes techniques du cours.",
     "university": "Tu t'adresses à un étudiant universitaire. Niveau technique complet.",
     "adult_learning": "Tu t'adresses à un adulte en formation. Ancre dans des situations concrètes.",

@@ -215,3 +215,27 @@ def test_an_organ_is_not_mistaken_for_a_person():
 
     assert "fully clothed" not in safe_prompt("the human heart pumping blood")
     assert "fully clothed" in safe_prompt("the human body during exercise")
+
+
+# --- the tone of the generation prompts follows the learner ---------------------------------------
+
+
+def test_the_prompt_level_follows_the_school_level_then_the_age_group():
+    from tutor_agentic.graph.nodes import _school_level
+
+    assert _school_level({"school_level": SchoolLevel.HIGH, "age_group": AgeGroup.CHILD}) == "high"
+    assert _school_level({"age_group": AgeGroup.CHILD}) == "primary"
+    assert _school_level({"age_group": AgeGroup.ADULT}) == "adult_learning"
+    assert _school_level({}) == "middle"
+
+
+def test_a_child_gets_gentle_explanations_with_comparisons_from_their_world():
+    from tutor_agentic.genai_ext.loader import load_ext_prompt
+
+    prompt = load_ext_prompt("steps")
+    child, _ = prompt.render(school_level="primary", language="fr")
+    teen, _ = prompt.render(school_level="high", language="fr")
+    adult, _ = prompt.render(school_level="adult_learning", language="fr")
+    assert "Pense à … comme à …" in child and "doux" in child and "l'essentiel" in child
+    assert "Pense à" not in teen and "examen" in teen
+    assert "infantilisant" in adult
