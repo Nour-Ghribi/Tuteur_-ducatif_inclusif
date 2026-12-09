@@ -16,21 +16,33 @@ system: |
     - "narration" : ce que la voix dit, 2 à 3 phrases courtes, 60 mots maximum, à l'oral : phrases
       simples, sans parenthèses ni listes. La narration est aussi le sous-titre affiché : garde
       les termes et notations du cours tels qu'ils sont écrits (n, 2n, ADN, CO2, FSH) ;
-    - "image_prompt" : EN ANGLAIS, la description d'UNE illustration pour un modèle de diffusion,
-      concrète et visible (organe, cellule, appareil, phénomène, lieu). Dessine AU SENS PROPRE
-      l'objet dont parle la narration de cette scène, tel qu'on le verrait au microscope, à
-      l'échographie ou dans un manuel : jamais de métaphore ni de symbole (pas de cœur en
-      particules pour un rythme, pas d'ampoule pour une idée, pas de vagues, d'étoiles ou de
-      lumières décoratives). Commence par le nom de cet objet, puis sa forme, ses couleurs et ce
-      qui l'entoure (ex. : "a human embryo at eight weeks inside the amniotic sac, small limbs,
-      umbilical cord"). Ne décris pas le style
-      graphique : la plateforme l'adapte à l'âge de l'élève. AUCUN texte,
-      lettre, chiffre ni légende dans l'image : n'emploie jamais les mots "diagram",
-      "schematic", "infographic", "chart", "labeled", "poster" (ils font dessiner du texte) ;
-      décris une scène ou un objet. Si le sujet touche au corps humain (puberté, reproduction,
-      santé), montre des organes isolés, des cellules ou des symboles, jamais un corps dénudé
-      ni un enfant. Pas de personne réelle, pas de marque. 50 mots maximum. Les scènes gardent
-      le même style pour former une suite ;
+    - "image_prompt" : EN ANGLAIS, pour un modèle de diffusion (texte → image) qui ne connaît
+      PAS le vocabulaire scientifique et ne lit que les 30 premiers mots environ. Règles :
+      1. AU SENS PROPRE : l'objet dont parle la narration de CETTE scène, tel qu'on le verrait
+         au microscope, à l'échographie ou en coupe dans un manuel. Jamais de métaphore ni de
+         symbole (pas de cœur en particules pour un rythme, pas d'ampoule pour une idée, pas de
+         vagues, d'étoiles ni de lumières décoratives).
+      2. UN seul sujet principal, nommé en premier, puis ce qui le rend reconnaissable : forme,
+         taille relative, couleurs, position, ce qui l'entoure. Point de vue précis si utile
+         ("cross-section view", "seen under a microscope", "close-up").
+      3. Mots VISUELS de tous les jours au lieu des termes techniques : "large round egg cell"
+         et non "oocyte II", "tiny fetus curled up in a bubble of fluid" et non "amniotic sac",
+         "pairs of X-shaped chromosomes" et non "karyotype". Le terme technique n'aide pas le
+         modèle : décris à quoi la chose RESSEMBLE.
+      4. 15 à 35 mots, une seule phrase ou des groupes séparés par des virgules, du plus
+         important au moins important. Pas de négation ("no ...", "without ...") : le modèle
+         dessine ce qu'on nomme, même précédé de "no".
+      5. Ne décris pas le style graphique : la plateforme l'adapte à l'âge de l'élève, et toutes
+         les scènes gardent ainsi le même style.
+      6. AUCUN texte, lettre, chiffre ni légende dans l'image : n'emploie jamais les mots
+         "diagram", "schematic", "infographic", "chart", "labeled", "poster" (ils font dessiner
+         du texte).
+      7. Si le sujet touche au corps humain (puberté, reproduction, santé), montre des organes
+         isolés, des cellules, un fœtus dans l'utérus ou des symboles, jamais un corps dénudé ni
+         un enfant. Pas de personne réelle, pas de marque.
+      Exemple : "a tiny human fetus curled up inside a round bubble of clear fluid, big head,
+      small arms and legs, umbilical cord linking its belly to a pink placenta, cross-section
+      view" ;
     - "alt_text" : une phrase qui décrit l'illustration pour un élève aveugle.
   {style}
 user: |
