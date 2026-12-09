@@ -89,6 +89,16 @@ class Settings(BaseSettings):
     diffusion_timeout_s: float = Field(120.0, gt=0, le=600)  # first call may load the model
     diffusion_steps: int | None = Field(None, ge=1, le=50)  # None: the service's default
 
+    # Hosted images (Cloudflare Workers AI, FLUX.2 klein): far better pictures than the local
+    # SD-Turbo, free within the account's daily allocation. Set both to use it; the local
+    # diffusion service above, when set, then only paints what the hosted model refuses or misses
+    # (daily quota spent, network down).
+    cloudflare_account_id: str = ""
+    cloudflare_api_token: SecretStr | None = None
+    cloudflare_image_model: str = "@cf/black-forest-labs/flux-2-klein-4b"
+    cloudflare_image_size: int = Field(768, ge=256, le=1024, multiple_of=64)
+    cloudflare_timeout_s: float = Field(60.0, gt=0, le=300)
+
     # Speech service (backend/speech): read-aloud with real word timings (karaoke). Takes
     # precedence over tts_model; unset with tts_model unset: no audio.
     speech_service_url: AnyHttpUrl | None = None

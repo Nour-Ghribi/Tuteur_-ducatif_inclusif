@@ -1,21 +1,26 @@
-"""Client of the diffusion service (``backend/diffusion``): text-to-image for course visuals.
+"""Text-to-image for course visuals: the hosted model and the local diffusion service.
 
-The service owns the model (by default SD-Turbo on the GPU); this client only sends a prompt and
-receives a PNG. It is optional: without ``TUTOR_DIFFUSION_SERVICE_URL`` the tutor draws its
-visual summaries without illustration.
+- ``CloudflareImageClient``: FLUX.2 klein on Cloudflare Workers AI (``TUTOR_CLOUDFLARE_*``),
+  much better pictures, free within the account's daily allocation.
+- ``HttpDiffusionClient``: the local service (``backend/diffusion``, SD-Turbo on the GPU).
+- ``FallbackImageGenerator``: the hosted model first, the local service when it fails.
+Both are optional: without either, the tutor draws its visuals without illustration.
 """
 
 from __future__ import annotations
 
 import base64
 import binascii
+import logging
 import re
 from dataclasses import dataclass
 from typing import Protocol
 
 import httpx
 
-from ..errors import AdapterRejected, AdapterTimeout, AdapterUnavailable
+from ..errors import AdapterError, AdapterRejected, AdapterTimeout, AdapterUnavailable
+
+log = logging.getLogger(__name__)
 
 SERVICE = "diffusion"
 
@@ -177,3 +182,108 @@ class HttpDiffusionClient:
 
     async def aclose(self) -> None:
         await self._client.aclose()
+
+
+CLOUDFLARE_API = "https://api.cloudflare.com/client/v4"
+
+
+class CloudflareImageClient:
+    """Text-to-image on Cloudflare Workers AI (FLUX.2 klein by default).
+
+    Same contract as the local service: the prompt gets the learner's age style and loses the
+    words that make a model draw text, the seed keeps a scene's picture stable, a PNG comes back.
+    """
+
+    service = SERVICE
+
+    def __init__(
+        self,
+        account_id: str,
+        api_token: str,
+        *,
+        model: str,
+        size: int,
+        timeout_s: float,
+        client: httpx.AsyncClient | None = None,
+    ) -> None:
+        self._client = client or httpx.AsyncClient(
+            base_url=f"{CLOUDFLARE_API}/accounts/{account_id}/ai/run",
+            timeout=timeout_s,
+            headers={"Authorization": f"Bearer {api_token}"},
+        )
+        self._model = model
+        self._size = size
+
+    async def illustrate(
+        self, prompt: str, *, seed: int | None = None, audience: str = "teen"
+    ) -> Illustration:
+        fields = {
+            "prompt": safe_prompt(prompt, audience),
+            "width": str(self._size),
+            "height": str(self._size),
+        }
+        if seed is not None:
+            fields["seed"] = str(seed)
+        try:
+            # FLUX.2 models take multipart form fields (no file: (None, value) pairs)
+            response = await self._client.post(
+                f"/{self._model}", files={k: (None, v) for k, v in fields.items()}
+            )
+        except httpx.TimeoutException as exc:
+            raise AdapterTimeout(SERVICE, "illustrate", "no image in time") from exc
+        except httpx.HTTPError as exc:
+            raise AdapterUnavailable(SERVICE, "illustrate", type(exc).__name__) from exc
+        if response.status_code == 429 or response.status_code >= 500:
+            # daily free allocation spent, or the platform is busy
+            raise AdapterUnavailable(SERVICE, "illustrate", f"HTTP {response.status_code}")
+        if response.status_code != 200:  # e.g. a prompt its safety filter refuses
+            raise AdapterRejected(SERVICE, "illustrate", f"HTTP {response.status_code}")
+        try:
+            image = base64.b64decode(response.json()["result"]["image"], validate=True)
+            png = _as_png(image)
+        except (ValueError, KeyError, TypeError, binascii.Error, OSError) as exc:
+            raise AdapterUnavailable(SERVICE, "illustrate", "malformed response") from exc
+        return Illustration(
+            png=png, model=self._model.rsplit("/", 1)[-1], seed=seed or 0, steps=0, elapsed_ms=0
+        )
+
+    async def aclose(self) -> None:
+        await self._client.aclose()
+
+
+def _as_png(image: bytes) -> bytes:
+    """Workers AI answers in JPEG; the platform stores and serves PNG."""
+    if image.startswith(b"\x89PNG\r\n\x1a\n"):
+        return image
+    import io
+
+    from PIL import Image  # already needed to compose the summary pictures
+
+    buffer = io.BytesIO()
+    with Image.open(io.BytesIO(image)) as picture:
+        picture.convert("RGB").save(buffer, format="PNG", optimize=True)
+    return buffer.getvalue()
+
+
+class FallbackImageGenerator:
+    """The hosted model first; the local service paints what it refuses or cannot do."""
+
+    service = SERVICE
+
+    def __init__(self, primary: ImageGenerationPort, fallback: ImageGenerationPort) -> None:
+        self._primary = primary
+        self._fallback = fallback
+
+    async def illustrate(
+        self, prompt: str, *, seed: int | None = None, audience: str = "teen"
+    ) -> Illustration:
+        try:
+            return await self._primary.illustrate(prompt, seed=seed, audience=audience)
+        except AdapterError as exc:
+            log.warning("hosted image failed (%s), local diffusion paints it", exc.code)
+            return await self._fallback.illustrate(prompt, seed=seed, audience=audience)
+
+    async def aclose(self) -> None:
+        for generator in (self._primary, self._fallback):
+            if hasattr(generator, "aclose"):
+                await generator.aclose()

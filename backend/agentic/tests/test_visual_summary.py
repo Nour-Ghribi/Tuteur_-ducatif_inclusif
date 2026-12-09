@@ -12,7 +12,12 @@ from PIL import Image
 from tutor_agentic.assets import AssetRegistry
 from tutor_agentic.config import Settings
 from tutor_agentic.errors import AdapterRejected, AdapterUnavailable
-from tutor_agentic.integrations.diffusion import HttpDiffusionClient, Illustration
+from tutor_agentic.integrations.diffusion import (
+    CloudflareImageClient,
+    FallbackImageGenerator,
+    HttpDiffusionClient,
+    Illustration,
+)
 from tutor_agentic.routing.router import IntentRouter
 from tutor_agentic.schemas.common import PresentationFormat
 from tutor_agentic.schemas.content import VisualKeyPoint, VisualSummaryContent
@@ -180,3 +185,87 @@ async def test_the_client_sends_the_prompt_with_the_lesson_style():
 async def test_the_client_reports_failures(response, error):
     with pytest.raises(error):
         await _client(lambda _: response).illustrate("a plant cell")
+
+
+# --- the hosted model (Cloudflare Workers AI) and its fallback ---------------------------------
+
+
+def _jpeg(color=(200, 80, 120)) -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (32, 32), color).save(buffer, format="JPEG")
+    return buffer.getvalue()
+
+
+def _hosted(handler) -> CloudflareImageClient:
+    http = httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), base_url="https://cf.test/accounts/acc/ai/run"
+    )
+    return CloudflareImageClient(
+        "acc", "token", model="@cf/black-forest-labs/flux-2-klein-4b", size=768, timeout_s=5,
+        client=http,
+    )  # fmt: skip
+
+
+async def test_the_hosted_model_gets_the_lesson_prompt_and_returns_a_png():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["path"] = request.url.path
+        seen["form"] = request.content.decode()
+        body = {"result": {"image": base64.b64encode(_jpeg()).decode()}, "success": True}
+        return httpx.Response(200, json=body)
+
+    illustration = await _hosted(handler).illustrate("a large round egg cell", seed=7)
+    # its JPEG is stored as PNG, like every other picture of the platform
+    assert illustration.png.startswith(b"\x89PNG") and illustration.model == "flux-2-klein-4b"
+    assert seen["path"].endswith("/@cf/black-forest-labs/flux-2-klein-4b")
+    form = seen["form"]
+    assert "a large round egg cell, clean flat educational illustration" in form
+    assert 'name="width"\r\n\r\n768' in form and 'name="seed"\r\n\r\n7' in form
+
+
+@pytest.mark.parametrize(
+    ("response", "error"),
+    [
+        (httpx.Response(429, json={"errors": [{"code": 4006}]}), AdapterUnavailable),  # quota
+        (httpx.Response(503, json={}), AdapterUnavailable),
+        (httpx.Response(400, json={"errors": [{"code": 8007}]}), AdapterRejected),  # its filter
+        (httpx.Response(200, json={"result": {"image": "bm90IGFuIGltYWdl"}}), AdapterUnavailable),
+    ],
+)
+async def test_the_hosted_model_reports_failures(response, error):
+    with pytest.raises(error):
+        await _hosted(lambda _: response).illustrate("a plant cell")
+
+
+class _Painter:
+    def __init__(self, model: str, error: Exception | None = None) -> None:
+        self.model, self.error, self.calls = model, error, []
+
+    async def illustrate(self, prompt, *, seed=None, audience="teen"):
+        self.calls.append((prompt, seed, audience))
+        if self.error is not None:
+            raise self.error
+        return Illustration(png=_png(), model=self.model, seed=seed or 0, steps=1, elapsed_ms=1)
+
+
+async def test_the_local_service_paints_only_what_the_hosted_model_cannot():
+    hosted, local = _Painter("flux"), _Painter("sd-turbo")
+    assert (await FallbackImageGenerator(hosted, local).illustrate("a cell", seed=3)).model == "flux"
+    assert local.calls == []
+
+    spent = _Painter("flux", AdapterUnavailable("diffusion", "illustrate", "HTTP 429"))
+    picture = await FallbackImageGenerator(spent, local).illustrate("a cell", seed=3, audience="child")
+    assert picture.model == "sd-turbo" and local.calls == [("a cell", 3, "child")]
+
+
+def test_the_hosted_model_is_used_when_configured_with_the_local_service_behind_it():
+    from tutor_agentic.integrations.registry import _image_generator
+
+    local_only = Settings(_env_file=None, diffusion_service_url="http://diffusion:8002")
+    assert isinstance(_image_generator(local_only, None), HttpDiffusionClient)
+    hosted = {"cloudflare_account_id": "acc", "cloudflare_api_token": "token"}
+    assert isinstance(_image_generator(Settings(_env_file=None, **hosted), None), CloudflareImageClient)
+    both = Settings(_env_file=None, diffusion_service_url="http://diffusion:8002", **hosted)
+    assert isinstance(_image_generator(both, None), FallbackImageGenerator)
+    assert _image_generator(Settings(_env_file=None), None) is None

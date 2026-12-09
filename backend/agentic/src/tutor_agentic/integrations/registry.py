@@ -9,7 +9,12 @@ from ..config import Settings
 from ..telemetry import Telemetry
 from . import mocks
 from .base import HttpJsonClient, ResiliencePolicy
-from .diffusion import HttpDiffusionClient, ImageGenerationPort
+from .diffusion import (
+    CloudflareImageClient,
+    FallbackImageGenerator,
+    HttpDiffusionClient,
+    ImageGenerationPort,
+)
 from .ports import (
     AnswerEvaluationPort,
     ContentGenerationPort,
@@ -103,6 +108,30 @@ def _tuteur_adapters(settings: Settings, common: dict, tutor, assets: AssetRegis
     }
 
 
+def _image_generator(settings: Settings, api_key: str | None) -> ImageGenerationPort | None:
+    """The hosted model when configured, the local service as its fallback (or alone)."""
+    local = (
+        HttpDiffusionClient(
+            str(settings.diffusion_service_url),
+            timeout_s=settings.diffusion_timeout_s,
+            api_key=api_key,
+            steps=settings.diffusion_steps,
+        )
+        if settings.diffusion_service_url
+        else None
+    )
+    if not (settings.cloudflare_account_id and settings.cloudflare_api_token):
+        return local
+    hosted = CloudflareImageClient(
+        settings.cloudflare_account_id,
+        settings.cloudflare_api_token.get_secret_value(),
+        model=settings.cloudflare_image_model,
+        size=settings.cloudflare_image_size,
+        timeout_s=settings.cloudflare_timeout_s,
+    )
+    return FallbackImageGenerator(hosted, local) if local is not None else hosted
+
+
 def build_adapters(settings: Settings, telemetry: Telemetry, tutor=None) -> AdapterSet:
     """``tutor``: an existing GenAI-module ``Tutor`` (tests/dev); built on demand when backend=tuteur."""
     policy = ResiliencePolicy(
@@ -176,14 +205,7 @@ def build_adapters(settings: Settings, telemetry: Telemetry, tutor=None) -> Adap
             HttpLearningRecordsAdapter,
             mocks.MockLearningRecordsAdapter,
         ),
-        image_generator=HttpDiffusionClient(
-            str(settings.diffusion_service_url),
-            timeout_s=settings.diffusion_timeout_s,
-            api_key=api_key,
-            steps=settings.diffusion_steps,
-        )
-        if settings.diffusion_service_url
-        else None,
+        image_generator=_image_generator(settings, api_key),
         assets=assets,
         **parts,
     )
