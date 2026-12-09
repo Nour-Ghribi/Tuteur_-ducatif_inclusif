@@ -799,12 +799,16 @@ class TutorNodes:
                 illustration = await generator.illustrate(
                     scene.image_prompt, seed=seed, audience=audience
                 )
-            except AdapterError:
+            except AdapterError as exc:
+                log.warning("scene illustration failed: %s", exc)
                 image_ok = False
                 return
-            from ..visual import save
+            from ..visual import annotate, save
 
-            path = await asyncio.to_thread(save, illustration.png, lessons_dir)
+            png = await asyncio.to_thread(
+                annotate, illustration.png, scene.labels, language=language
+            )
+            path = await asyncio.to_thread(save, png, lessons_dir)
             image_id = assets.register(path).asset_id
 
         async def narrate():
@@ -840,7 +844,7 @@ class TutorNodes:
             heading=scene.heading,
             narration=scene.narration,
             image_asset_id=image_id,
-            alt_text=scene.alt_text,
+            alt_text=_with_labels(scene.alt_text, scene.labels if image_id else ()),
             audio_asset_id=audio_id,
             duration_ms=duration_ms,
             word_timestamps=words,
@@ -848,18 +852,21 @@ class TutorNodes:
         return view, image_ok, audio_ok
 
     def _render_visual(self, content, illustration: bytes | None, language: str, credit):
-        from ..visual import compose, save
+        from ..visual import annotate, compose, save
 
         assets = self._deps.adapters.assets
         if assets is None:
             return None
+        if illustration:  # the figure's labels, written by the platform
+            illustration = annotate(illustration, content.labels, language=language)
         png = compose(content, illustration, language=language, credit=credit)
         path = save(png, self._deps.settings.images_dir / "visual_summaries")
         details = "\n".join(f"{p.label} : {p.detail}" for p in content.key_points)
+        named = _label_list(content.labels) if illustration else ""
         return ui.ImageBlock(
             asset_id=assets.register(path).asset_id,
             alt_text=content.alt_text,
-            long_description=f"{content.title}\n{details}"[:2000],
+            long_description="\n".join(filter(None, (content.title, details, named)))[:2000],
         )
 
     # --- audio (Step 7) -----------------------------------------------------------------------
@@ -1131,3 +1138,14 @@ class TutorNodes:
         if fallback_used:
             update["issued_questions"] = []
         return update
+
+
+def _label_list(labels) -> str:
+    """The figure's annotations as one sentence, for screen readers (they are drawn on the image)."""
+    names = ", ".join(label.text for label in labels)
+    return f"Annotations : {names}." if names else ""
+
+
+def _with_labels(alt_text: str, labels) -> str:
+    named = _label_list(labels)
+    return f"{alt_text} {named}"[:300] if named else alt_text
