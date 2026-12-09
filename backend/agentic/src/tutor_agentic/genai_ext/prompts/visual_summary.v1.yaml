@@ -13,8 +13,8 @@ system: |
   - "key_points" : 3 à 5 idées clés du cours, chacune avec "label" (1 à 4 mots, écrit sur l'image)
     et "detail" (une phrase de 25 mots maximum) ;
   - "image_prompt" : EN ANGLAIS, la description d'UNE illustration pour un modèle de diffusion :
-    le sujet principal du cours, concret et visible (organe, cellule, appareil, phénomène, lieu),
-    style "clean flat educational illustration, soft colors, white background, simple shapes".
+    le sujet principal du cours, concret et visible (organe, cellule, appareil, phénomène, lieu).
+    Ne décris pas le style graphique : la plateforme l'adapte à l'âge de l'élève.
     AUCUN texte, lettre, chiffre, légende ni flèche dans l'image : n'emploie jamais les mots
     "diagram", "schematic", "infographic", "chart", "labeled", "poster" (ils font dessiner du
     texte) ; décris une scène ou un objet. Si le sujet touche au corps humain (puberté,

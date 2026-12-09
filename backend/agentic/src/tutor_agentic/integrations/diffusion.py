@@ -19,12 +19,49 @@ from ..errors import AdapterRejected, AdapterTimeout, AdapterUnavailable
 
 SERVICE = "diffusion"
 
-# Steers every illustration towards what a lesson needs: clear, simple, without (unreadable) text.
+# The drawing style follows the learner's age (school level of the profile): a young child gets a
+# cheerful cartoon, a teenager a clean flat illustration, an adult a detailed scientific plate.
 # Said positively: without guidance, "no text" in the prompt draws text rather than prevents it.
-STYLE_SUFFIX = (
-    ", clean flat educational illustration, simple shapes, soft colors, plain white background, "
-    "high detail, minimalist"
-)
+AUDIENCE_STYLES: dict[str, str] = {
+    "child": (
+        ", cute kawaii cartoon for young children, one friendly subject centered with a small "
+        "smiling face, big round simple shapes, bright pastel colors, colored pencil texture, "
+        "thick soft outlines, plain white background"
+    ),
+    "teen": (
+        ", clean flat educational illustration, one isolated subject centered, simple shapes, "
+        "soft colors, plain white background, high detail, minimalist"
+    ),
+    "adult": (
+        ", realistic medical and scientific illustration plate, one isolated subject centered, "
+        "ink and watercolor, fine hatching and subtle shading, precise structures, muted natural "
+        "colors, plain white background"
+    ),
+}
+STYLE_SUFFIX = AUDIENCE_STYLES["teen"]
+_AUDIENCE_BY_AGE = {
+    "child": "child",  # ~6-11
+    "middle": "teen",
+    "high": "teen",
+    "university": "adult",
+    "adult": "adult",
+}
+_AUDIENCE_BY_LEVEL = {
+    "primary": "child",
+    "middle": "teen",
+    "high": "teen",
+    "university": "adult",
+    "adult_learning": "adult",
+}
+
+
+def audience_for(age_group: str | None, school_level: str | None = None) -> str:
+    """``child`` / ``teen`` / ``adult`` from the profile's age group, else its school level."""
+    if age_group in _AUDIENCE_BY_AGE:
+        return _AUDIENCE_BY_AGE[age_group]
+    return _AUDIENCE_BY_LEVEL.get(school_level or "", "teen")
+
+
 NEGATIVE_PROMPT = (
     "text, letters, words, numbers, watermark, signature, logo, blurry, distorted, "
     "photorealistic gore, nsfw"
@@ -42,20 +79,29 @@ _TEXT_INVITING = re.compile(
 # Any person in a school illustration is an adult, fully clothed (puberty or reproduction lessons
 # included): biology is shown with organs, cells and symbols, never with undressed bodies.
 _PEOPLE = re.compile(
-    r"\b(person|people|human|man|men|woman|women|boy|girl|child|children|kid|teen\w*|adolescent|"
-    r"body|bodies|silhouette|figure|student|patient|athlete)s?\b",
+    r"\b(person|people|man|men|woman|women|boy|girl|child|children|kid|teen\w*|adolescent|"
+    r"body|bodies|silhouette|student|patient|athlete)s?\b",
     re.IGNORECASE,
 )
 _PEOPLE_GUARD = ", adults wearing long-sleeved shirts and long trousers, fully clothed"
+# Style words the text model may still write: the platform sets the style, by age
+_STYLE_WORDS = re.compile(
+    r"\b(clean )?flat (educational )?illustration|\bsoft colou?rs|\b(plain )?white background|"
+    r"\bsimple shapes|\bcartoon( style)?|\b(photo)?realistic( style)?",
+    re.IGNORECASE,
+)
 
 
-def safe_prompt(prompt: str) -> str:
-    """The prompt sent to the diffusion model: lesson style, nothing that invites text or nudity."""
-    cleaned = _TEXT_INVITING.sub("", prompt)
+def safe_prompt(prompt: str, audience: str = "teen") -> str:
+    """The prompt sent to the diffusion model: style for the learner's age, nothing that invites
+    text or nudity."""
+    cleaned = _STYLE_WORDS.sub("", _TEXT_INVITING.sub("", prompt))
     cleaned = re.sub(r"\s{2,}", " ", re.sub(r"\s+([,.;])", r"\1", cleaned)).strip(" ,;.")
     cleaned = re.sub(r"^(of|with|and)\s+", "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"(,\s*)+", ", ", cleaned).strip(" ,;.")
     guard = _PEOPLE_GUARD if _PEOPLE.search(cleaned) else ""
-    return (cleaned + guard + STYLE_SUFFIX)[:1000]
+    style = AUDIENCE_STYLES.get(audience, STYLE_SUFFIX)
+    return (cleaned + guard + style)[:1000]
 
 
 @dataclass(frozen=True)
@@ -68,7 +114,9 @@ class Illustration:
 
 
 class ImageGenerationPort(Protocol):
-    async def illustrate(self, prompt: str, *, seed: int | None = None) -> Illustration: ...
+    async def illustrate(
+        self, prompt: str, *, seed: int | None = None, audience: str = "teen"
+    ) -> Illustration: ...
 
 
 class HttpDiffusionClient:
@@ -89,9 +137,11 @@ class HttpDiffusionClient:
         )
         self._steps = steps
 
-    async def illustrate(self, prompt: str, *, seed: int | None = None) -> Illustration:
+    async def illustrate(
+        self, prompt: str, *, seed: int | None = None, audience: str = "teen"
+    ) -> Illustration:
         body: dict = {
-            "prompt": safe_prompt(prompt),
+            "prompt": safe_prompt(prompt, audience),
             "negative_prompt": NEGATIVE_PROMPT,
             "width": 512,
             "height": 512,

@@ -32,6 +32,7 @@ from ..integrations.contracts import (
     RetrievalRequest,
 )
 from ..integrations.convert import question_for
+from ..integrations.diffusion import audience_for
 from ..integrations.registry import AdapterSet
 from ..routing.intents import DEFAULT_ITEM_COUNT, INTENT_TO_TASK, Intent
 from ..routing.router import IntentRouter
@@ -104,6 +105,12 @@ def _school_level(state: TutorState) -> str:
     if sl := state.get("school_level"):
         return sl.value if hasattr(sl, "value") else str(sl)
     return "middle"
+
+
+def _audience(state: TutorState) -> str:
+    """Who the illustrations are drawn for (child / teen / adult), from the student's profile."""
+    age = state.get("age_group")
+    return audience_for(age.value if hasattr(age, "value") else age, _school_level(state))
 
 
 def _baseline_difficulty(state: TutorState) -> Difficulty | None:
@@ -627,7 +634,9 @@ class TutorNodes:
             # same prompt, same seed: a summary asked twice gets the same picture
             seed = int.from_bytes(hashlib.sha256(content.image_prompt.encode()).digest()[:4], "big")
             try:
-                illustration = await generator.illustrate(content.image_prompt, seed=seed)
+                illustration = await generator.illustrate(
+                    content.image_prompt, seed=seed, audience=_audience(state)
+                )
                 credit = f"Illustration : IA ({illustration.model}), à vérifier avec ton cours"
             except AdapterError:
                 warnings.append("illustration_unavailable")
@@ -666,8 +675,9 @@ class TutorNodes:
             return {"warnings": ["video_generation_failed"]}
         language = _language(state)
         speed = getattr(_preferences(state), "audio_speed", 1.0) or 1.0
+        audience = _audience(state)  # drawing style for the learner's age
         results = await asyncio.gather(
-            *(self._lesson_scene(scene, language, speed) for scene in content.scenes)
+            *(self._lesson_scene(scene, language, speed, audience) for scene in content.scenes)
         )
         scenes = [scene for scene, _, _ in results]
         warnings = []
@@ -685,7 +695,7 @@ class TutorNodes:
         )
         return {"lesson_block": block, "warnings": warnings}
 
-    async def _lesson_scene(self, scene, language: str, speed: float):
+    async def _lesson_scene(self, scene, language: str, speed: float, audience: str):
         """One scene's media; returns (view, illustration ok, narration ok)."""
         image_id, image_ok = None, True
         audio_id, duration_ms, words, audio_ok = None, 0, [], True
@@ -699,7 +709,9 @@ class TutorNodes:
                 return
             seed = int.from_bytes(hashlib.sha256(scene.image_prompt.encode()).digest()[:4], "big")
             try:
-                illustration = await generator.illustrate(scene.image_prompt, seed=seed)
+                illustration = await generator.illustrate(
+                    scene.image_prompt, seed=seed, audience=audience
+                )
             except AdapterError:
                 image_ok = False
                 return

@@ -13,6 +13,8 @@ from tutor_agentic.audio import TTSResult, WordTimestamp
 from tutor_agentic.config import Settings
 from tutor_agentic.errors import AdapterUnavailable
 from tutor_agentic.integrations.diffusion import Illustration
+from tutor_agentic.profiles.models import AgeGroup, SchoolLevel, StudentProfile
+from tutor_agentic.profiles.store import InMemoryProfileStore
 from tutor_agentic.routing.intents import Intent
 from tutor_agentic.routing.router import IntentRouter
 from tutor_agentic.schemas.common import AccessibilityPreferences, PresentationFormat
@@ -29,10 +31,14 @@ def _png() -> bytes:
 class FakeGenerator:
     def __init__(self, fail: bool = False) -> None:
         self.prompts: list[str] = []
+        self.audiences: list[str] = []
         self._fail = fail
 
-    async def illustrate(self, prompt: str, *, seed: int | None = None) -> Illustration:
+    async def illustrate(
+        self, prompt: str, *, seed: int | None = None, audience: str = "teen"
+    ) -> Illustration:
         self.prompts.append(prompt)
+        self.audiences.append(audience)
         if self._fail:
             raise AdapterUnavailable("diffusion", "illustrate", "down")
         return Illustration(png=_png(), model="sd-turbo", seed=seed or 0, steps=4, elapsed_ms=900)
@@ -58,12 +64,16 @@ class FakeSpeech:
 
 @pytest.fixture
 def lesson_service(make_adapters, telemetry, settings: Settings, tmp_path: Path):
-    def factory(generator=None, speech=None) -> TutorService:
+    def factory(generator=None, speech=None, profile=None) -> TutorService:
+        profiles = InMemoryProfileStore()
+        if profile is not None:
+            profiles.save(profile)
         return TutorService(
             settings=settings.model_copy(update={"images_dir": tmp_path}),
             adapters=make_adapters(assets=AssetRegistry(), image_generator=generator),
             telemetry=telemetry,
             tts=speech,
+            profiles=profiles,
         )
 
     return factory
@@ -126,7 +136,8 @@ async def test_the_scenes_are_not_read_a_second_time(lesson_service, student):
 
 
 async def test_without_media_services_the_lesson_is_still_readable(lesson_service, student):
-    failing = await lesson_service(FakeGenerator(fail=True), FakeSpeech(fail=True)).create_experience(
+    broken = lesson_service(FakeGenerator(fail=True), FakeSpeech(fail=True))
+    failing = await broken.create_experience(
         student, _request()
     )
     lesson = failing.ui.blocks[0]
@@ -158,3 +169,49 @@ def test_people_are_always_drawn_as_clothed_adults():
 
     assert "fully clothed" in safe_prompt("a teenage boy body during puberty")
     assert "fully clothed" not in safe_prompt("a sperm cell swimming towards an egg cell")
+
+
+# --- drawing style for the learner's age -------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("age_group", "school_level", "audience"),
+    [
+        (AgeGroup.CHILD, SchoolLevel.PRIMARY, "child"),
+        (AgeGroup.HIGH, SchoolLevel.HIGH, "teen"),
+        (AgeGroup.ADULT, SchoolLevel.ADULT_LEARNING, "adult"),
+    ],
+)
+async def test_scenes_are_drawn_for_the_learners_age(
+    lesson_service, student, age_group, school_level, audience
+):
+    generator = FakeGenerator()
+    profile = StudentProfile(
+        subject_ref=student.subject_ref, age_group=age_group, school_level=school_level
+    )
+    await lesson_service(generator, FakeSpeech(), profile).create_experience(student, _request())
+    assert generator.audiences and set(generator.audiences) == {audience}
+
+
+async def test_without_a_profile_the_style_is_the_teenage_one(lesson_service, student):
+    generator = FakeGenerator()
+    await lesson_service(generator, FakeSpeech()).create_experience(student, _request())
+    assert set(generator.audiences) == {"teen"}
+
+
+def test_each_age_has_its_own_style_and_the_model_cannot_override_it():
+    from tutor_agentic.integrations.diffusion import safe_prompt
+
+    prompt = "a heart pumping blood, clean flat educational illustration, soft colors"
+    child, teen, adult = (safe_prompt(prompt, a) for a in ("child", "teen", "adult"))
+    assert "cartoon" in child and "smiling face" in child
+    assert "flat educational" in teen
+    assert "medical and scientific illustration" in adult and "flat" not in adult
+    assert len({child, teen, adult}) == 3
+
+
+def test_an_organ_is_not_mistaken_for_a_person():
+    from tutor_agentic.integrations.diffusion import safe_prompt
+
+    assert "fully clothed" not in safe_prompt("the human heart pumping blood")
+    assert "fully clothed" in safe_prompt("the human body during exercise")

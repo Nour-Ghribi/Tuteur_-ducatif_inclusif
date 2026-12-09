@@ -17,7 +17,7 @@ from .integrations.contracts import (
     RemediationInput,
     RetrievedChunk,
 )
-from .profiles.models import CognitiveNeed, SchoolLevel
+from .profiles.models import AgeGroup, CognitiveNeed, SchoolLevel
 from .routing.intents import IntentDecision
 from .schemas.common import ActivityType, Difficulty, Workflow
 from .schemas.content import EducationalContent, GenerationTask, QuizItem
@@ -101,6 +101,7 @@ class TutorState(TypedDict, total=False):
 
     # --- server-side student profile (loaded before graph, never from client) ---
     school_level: SchoolLevel | None      # feeds prompt tone + difficulty baseline
+    age_group: AgeGroup | None            # drawing style of generated illustrations
     cognitive_need: CognitiveNeed | None  # feeds prompt tone
     student_language: str | None          # preferred language from profile (e.g. "ar", "fr")
 

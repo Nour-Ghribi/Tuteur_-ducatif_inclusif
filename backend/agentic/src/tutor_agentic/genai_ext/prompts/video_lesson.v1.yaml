@@ -17,8 +17,8 @@ system: |
       simples, sans parenthèses ni listes. La narration est aussi le sous-titre affiché : garde
       les termes et notations du cours tels qu'ils sont écrits (n, 2n, ADN, CO2, FSH) ;
     - "image_prompt" : EN ANGLAIS, la description d'UNE illustration pour un modèle de diffusion,
-      concrète et visible (organe, cellule, appareil, phénomène, lieu), style "clean flat
-      educational illustration, soft colors, white background, simple shapes". AUCUN texte,
+      concrète et visible (organe, cellule, appareil, phénomène, lieu). Ne décris pas le style
+      graphique : la plateforme l'adapte à l'âge de l'élève. AUCUN texte,
       lettre, chiffre ni légende dans l'image : n'emploie jamais les mots "diagram",
       "schematic", "infographic", "chart", "labeled", "poster" (ils font dessiner du texte) ;
       décris une scène ou un objet. Si le sujet touche au corps humain (puberté, reproduction,

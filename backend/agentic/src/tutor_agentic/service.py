@@ -210,6 +210,7 @@ class TutorService:
             return {}
         return {
             "school_level": profile.school_level,
+            "age_group": profile.age_group,
             "cognitive_need": profile.cognitive_need,
             "student_language": profile.language_preference,
         }

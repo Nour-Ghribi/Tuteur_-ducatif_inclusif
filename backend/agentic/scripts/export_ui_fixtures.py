@@ -49,7 +49,7 @@ TEACHER = Principal(
 class FixtureIllustrator:
     """Stands in for the diffusion service: a plain PNG, no GPU."""
 
-    async def illustrate(self, prompt: str, *, seed: int | None = None):
+    async def illustrate(self, prompt: str, *, seed: int | None = None, audience: str = "teen"):
         import io
 
         from PIL import Image

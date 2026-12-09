@@ -58,6 +58,21 @@ Sur l'exemple du manuel de SVT (chapitre « fonction reproductrice »), avec une
 d'environ 15 s, prêtes en environ 30 s, dont la plus grande partie pour l'écriture du script par
 le LLM.
 
+### Un style selon l'âge de l'élève
+
+Le style graphique ne vient pas du LLM : la plateforme l'ajoute selon le profil de l'élève. Elle
+utilise sa tranche d'âge, ou à défaut son niveau scolaire. Ça vaut pour l'image résumée comme pour
+les scènes de vidéo.
+
+| public | profil | style |
+|---|---|---|
+| enfant | tranche « enfant » (6-11 ans), primaire | dessin mignon (*kawaii*), petit visage souriant, couleurs pastel, aspect crayon de couleur |
+| ado | collège, lycée (et profil inconnu) | illustration éducative plate, formes simples, couleurs douces |
+| adulte | université, formation d'adultes | planche d'illustration médicale et scientifique, encre et aquarelle, ombrages fins |
+
+Le sujet est le même, et la seed aussi : seule la manière de dessiner change. Chaque style
+demande un sujet unique et centré.
+
 ### Ce qu'on demande au modèle de dessiner
 
 SD-Turbo tourne **sans guidage** : le `negative_prompt` n'a donc aucun effet. Pire, une négation

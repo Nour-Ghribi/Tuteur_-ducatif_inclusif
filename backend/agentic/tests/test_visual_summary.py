@@ -45,7 +45,9 @@ class FakeGenerator:
         self.calls: list[tuple[str, int | None]] = []
         self._fail = fail
 
-    async def illustrate(self, prompt: str, *, seed: int | None = None) -> Illustration:
+    async def illustrate(
+        self, prompt: str, *, seed: int | None = None, audience: str = "teen"
+    ) -> Illustration:
         self.calls.append((prompt, seed))
         if self._fail:
             raise self._fail
