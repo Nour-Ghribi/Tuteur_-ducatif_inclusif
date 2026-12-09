@@ -220,7 +220,7 @@ jugées en standard et en FALC (`eval/results/prompts-v5-hybride-1200-leger.json
 |---|---|---|
 | Fidélité au cours, standard / FALC | 1.00 / 1.00 | **0.99 / 0.99** |
 | Pertinence, standard / FALC | 1.00 / 1.00 | 0.96 / 0.95 |
-| Exactitude vs référence, standard / FALC | 1.00 / 1.00 | 0.91 / 0.92 |
+| Exactitude vs référence, standard / FALC | 1.00 / 1.00 | 0.91 / 0.92, **0.95 / 0.96** après les références raccourcies (9/12) |
 | Refus des questions hors cours | 100 % (2) | **100 % (4)**, dont « Qu'est-ce que REST ? » |
 | Bonne page citée (PDF) | 0.67 / 0.83 (6 questions) | **0.93 / 0.93** (43 questions) |
 | Recherche : hit@5 référence / reformulées | 1.00 / 1.00 | 0.96 / 0.85 |
