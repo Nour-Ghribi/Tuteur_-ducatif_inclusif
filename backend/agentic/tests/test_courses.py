@@ -281,6 +281,36 @@ def test_the_tutor_answers_from_the_course_of_the_class(setup):
     assert refused.status_code == 404
 
 
+def test_a_format_alone_works_on_the_file_attached_to_the_conversation(setup):
+    """"Vidéo explicative" with no question: the attached file, not the class course."""
+    from tutor_agentic.courses.text import is_generic_request
+
+    assert is_generic_request("Vidéo explicative") and is_generic_request("Image résumée")
+
+    teacher, student, _, _, course = setup
+    upload(teacher, f"/courses/{course['id']}/documents", "notes.txt", PHOTOSYNTHESIS.encode())
+    attached = upload(
+        student,
+        "/attachments",
+        "genetique.txt",
+        "La cellule-œuf rétablit la diploïdie avec 2n = 46 chromosomes. "
+        "La nidation a lieu au septième jour dans l'endomètre.".encode(),
+        course_id=course["id"],
+    ).json()
+
+    for message in ("Vidéo explicative", "Fais une carte mentale"):
+        answer = student.post(
+            f"{API}/tutor/experiences",
+            json={
+                "message": message,
+                "course_id": course["id"],
+                "conversation_id": attached["conversation_id"],
+            },
+        )
+        assert answer.status_code == 200, answer.text
+        assert _sources(answer) == {attached["document"]["id"]}, message
+
+
 def test_files_a_student_attaches_are_used_for_that_conversation_only(setup):
     _, student, outsider, _, course = setup
     attached = upload(

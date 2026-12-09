@@ -137,6 +137,8 @@ _INSTRUCTION_WORDS = frozenset(
     propose proposer veux voudrais aimerais aide aider plait stp svp simple simplement plus
     moins encore autre nouveau nouvelle make give create generate want please me some summary
     steps step explain explanation card cards key ideas test vrai faux
+    video videos explicative explicatif image images resumee illustree illustration illustrations
+    audio ecouter lire lecture
     chapitre chap theme partie lecon manuel dedans juste seulement uniquement tout toute
     premier premiere deuxieme second seconde troisieme quatrieme cinquieme sixieme
     1er 1ere 2e 2eme 3e 3eme 4e 4eme 5e 5eme car soit donc alors aussi tres bien ici

@@ -361,6 +361,10 @@ class CourseService:
         pool = pool + attached or list(range(len(rows)))
 
         subject = set(query_tokens(query)) - set(query_tokens(title))
+        if not subject and attached and asked_section(query) == (None, None):
+            # No subject named ("vidéo explicative" alone): the file the learner attached to
+            # this conversation is what they are working on, not the whole class course.
+            pool = attached
         scores = dict.fromkeys(pool, 0.0)
         if subject:
             scores = dict(
