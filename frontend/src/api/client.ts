@@ -75,6 +75,25 @@ const seg = encodeURIComponent;
 
 export type Role = "student" | "teacher";
 
+/** A student's message the guard flagged; seen by their teachers and, behind the code, parents. */
+export interface SafetyAlert {
+  id: string;
+  student_ref: string;
+  student_name: string | null;
+  kind: "distress" | "harmful_request";
+  severity: "high" | "medium";
+  categories: string[];
+  excerpt: string;
+  conversation_id: string | null;
+  created_at: string;
+  seen: boolean;
+}
+
+export interface ParentSpaceStatus {
+  code_set: boolean;
+  locked: boolean;
+}
+
 export interface User {
   id: string;
   email: string;
@@ -334,6 +353,31 @@ export const api = {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   },
+
+  // --- safety: alerts (teacher) and the parent space of a student's account -----------------
+  safetyAlerts: async (): Promise<SafetyAlert[]> => (await get("/safety/alerts")) as SafetyAlert[],
+  markAlertSeen: async (alertId: string): Promise<void> => {
+    await post(`/safety/alerts/${seg(alertId)}/seen`);
+  },
+  parentSpaceStatus: async (): Promise<ParentSpaceStatus> =>
+    (await get("/parent-space")) as ParentSpaceStatus,
+  setParentCode: async (code: string, currentCode?: string): Promise<void> => {
+    await call("/parent-space/code", {
+      method: "PUT",
+      body: JSON.stringify(currentCode ? { code, current_code: currentCode } : { code }),
+    });
+  },
+  parentAlerts: async (code: string): Promise<SafetyAlert[]> =>
+    (await post("/parent-space/alerts", { code })) as SafetyAlert[],
+  parentMarkSeen: async (code: string, alertId: string): Promise<void> => {
+    await post(`/parent-space/alerts/${seg(alertId)}/seen`, { code });
+  },
+  parentSpaceReport: async (input: {
+    code: string;
+    period_start: string;
+    period_end: string;
+    language?: string;
+  }): Promise<TutorResponse> => parseTutorResponse(await post("/parent-space/report", input)),
 
   /** Images need the session, so they are fetched and exposed as object URLs. */
   // --- courses: the corpus the tutor answers from ---------------------------------------------

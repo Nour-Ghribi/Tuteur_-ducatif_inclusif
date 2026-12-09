@@ -3,9 +3,11 @@ import {
   BarChart3,
   BookOpen,
   History,
+  HeartHandshake,
   LogOut,
   MessageSquareText,
   School,
+  ShieldAlert,
   UserRound,
   Users,
   type LucideIcon,
@@ -21,6 +23,7 @@ import { InvitationInbox } from "./components/InvitationInbox";
 import { SettingsDrawer } from "./components/SettingsDrawer";
 import { SUPPORTED_LANGUAGES, type SupportedLanguage, setAppLanguage, t } from "./i18n";
 import type { MessageKey } from "./i18n";
+import { AlertsPage } from "./pages/AlertsPage";
 import { AuthPage } from "./pages/AuthPage";
 import { ClassesPage } from "./pages/ClassesPage";
 import { CoursesPage } from "./pages/CoursesPage";
@@ -28,6 +31,7 @@ import { HistoryPage } from "./pages/HistoryPage";
 import { MyClassesPage } from "./pages/MyClassesPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
 import { ParentPage } from "./pages/ParentPage";
+import { ParentSpacePage } from "./pages/ParentSpacePage";
 import { ProgressPage } from "./pages/ProgressPage";
 import { StudentPage, errorMessage } from "./pages/StudentPage";
 import { TeacherPage } from "./pages/TeacherPage";
@@ -86,8 +90,8 @@ function TopBar({
 // ---------------------------------------------------------------------------
 // Views by role
 // ---------------------------------------------------------------------------
-type StudentView = "learn" | "history" | "my_classes" | "progress";
-type TeacherView = "classes" | "courses" | "class_report" | "student_report";
+type StudentView = "learn" | "history" | "my_classes" | "progress" | "parent_space";
+type TeacherView = "classes" | "courses" | "class_report" | "student_report" | "alerts";
 type View = StudentView | TeacherView;
 
 const VIEWS: Record<User["role"], { key: View; label: MessageKey; icon: LucideIcon }[]> = {
@@ -96,12 +100,14 @@ const VIEWS: Record<User["role"], { key: View; label: MessageKey; icon: LucideIc
     { key: "history", label: "nav.history", icon: History },
     { key: "my_classes", label: "nav.my_classes", icon: School },
     { key: "progress", label: "nav.progress", icon: BarChart3 },
+    { key: "parent_space", label: "nav.parent_space", icon: HeartHandshake },
   ],
   teacher: [
     { key: "classes", label: "nav.classes", icon: Users },
     { key: "courses", label: "nav.courses", icon: BookOpen },
     { key: "class_report", label: "nav.class_report", icon: BarChart3 },
     { key: "student_report", label: "nav.student_report", icon: UserRound },
+    { key: "alerts", label: "nav.alerts", icon: ShieldAlert },
   ],
 };
 
@@ -349,6 +355,8 @@ function Workspace({
       {view === "courses" && <CoursesPage />}
       {view === "class_report" && <TeacherPage />}
       {view === "student_report" && <ParentPage />}
+      {view === "parent_space" && <ParentSpacePage />}
+      {view === "alerts" && <AlertsPage />}
     </ActionsContext.Provider>
   );
 }

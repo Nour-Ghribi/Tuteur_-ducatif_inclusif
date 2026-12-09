@@ -32,5 +32,8 @@ def mount_tutor_api(
 
         service.courses.purge_orphan_files()
         app.include_router(create_courses_router(service.courses, authenticator), prefix=prefix)
+    from ..safety.router import create_safety_router
+
+    app.include_router(create_safety_router(service.safety, service, authenticator), prefix=prefix)
     install_error_handlers(app)
     return authenticator

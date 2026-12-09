@@ -42,7 +42,8 @@ from .schemas.requests import (
     TeacherReportRequest,
 )
 from .schemas.responses import OutcomeAck, ResponseStatus, TutorResponse
-from .schemas.ui import UIMeta, UISpec
+from .schemas.ui import CalloutBlock, UIMeta, UISpec
+from .safety import SafetyService
 from .state import IssuedQuestion, TutorState
 from .store import InMemoryIssuedActivityStore, IssuedActivityStore
 from .telemetry import WORKFLOW_COMPLETED, Telemetry, request_id_var
@@ -64,8 +65,10 @@ class TutorService:
         conversations: ConversationLog | None = None,
         database: Any = None,  # db.Database when accounts are enabled
         courses: Any = None,  # courses.CourseService when accounts are enabled
+        safety: SafetyService | None = None,
     ) -> None:
         self._settings = settings
+        self._safety = safety or SafetyService()
         self._database = database
         self._courses = courses
         self._conversations: ConversationLog = conversations or InMemoryConversationLog()
@@ -159,6 +162,7 @@ class TutorService:
             parent_reports=parent_reports,
             database=database,
             courses=courses,
+            safety=SafetyService.from_settings(settings, database),
             **durable,
         )
 
@@ -175,6 +179,11 @@ class TutorService:
     def database(self):
         """The application database (``db.Database``), or ``None`` when running without one."""
         return self._database
+
+    @property
+    def safety(self) -> SafetyService:
+        """Message screening, safety alerts and the parent space."""
+        return self._safety
 
     @property
     def profiles(self) -> ProfileStore:
@@ -241,6 +250,17 @@ class TutorService:
         if request.language is None and profile is not None:
             request = request.model_copy(
                 update={"language": profile.language_preference}
+            )
+
+        if student_ref is not None and (flagged := await self._screen(student_ref, request)):
+            return self._remember(
+                principal,
+                request.conversation_id,
+                "experience",
+                course_id=request.course_id,
+                user_text=request.message,
+                request=request.model_dump(mode="json", exclude={"conversation_id"}),
+                response=flagged,
             )
 
         with self._retrieval_scope(request.conversation_id):
@@ -502,6 +522,32 @@ class TutorService:
             response=response.model_dump(mode="json", exclude={"conversation_id"}),
         )
         return response.model_copy(update={"conversation_id": conversation_id})
+
+    async def _screen(self, student_ref: str, request: ExperienceRequest) -> TutorResponse | None:
+        """A student's message is screened before any lesson is made. Flagged: a caring reply in
+        place of the lesson, and an alert to the student's teachers and parents."""
+        assessment = await self._safety.screen(request.message)
+        if not assessment.flagged:
+            return None
+        self._safety.record(student_ref, assessment, request.message or "", request.conversation_id)
+        tone = "info" if assessment.kind == "distress" else "warning"
+        response = TutorResponse(
+            request_id=uuid.uuid4().hex,
+            workflow=Workflow.EXPERIENCE,
+            intent="safety",
+            status=ResponseStatus.OK,
+            ui=UISpec(
+                blocks=[
+                    CalloutBlock(
+                        tone=tone,
+                        message_code=f"safety.{assessment.kind}",
+                        text=self._safety.reply(assessment, request.language),
+                    )
+                ],
+                meta=UIMeta(language=request.language),
+            ),
+        )
+        return response
 
     def _snapshot(self, student_ref: str | None, topic: str | None, competence: str | None):
         if student_ref is None:

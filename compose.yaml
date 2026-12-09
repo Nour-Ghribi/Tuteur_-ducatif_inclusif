@@ -58,6 +58,10 @@ services:
       TUTOR_DIFFUSION_SERVICE_URL: "${TUTOR_DIFFUSION_SERVICE_URL:-}"
       # Speech service (profile "gpu"): http://speech:8003 ; read-aloud with real word timings
       TUTOR_SPEECH_SERVICE_URL: "${TUTOR_SPEECH_SERVICE_URL:-}"
+      # Guard service (Qwen3Guard): http://guard:8004 ; checks student messages, alerts adults
+      TUTOR_GUARD_SERVICE_URL: "${TUTOR_GUARD_SERVICE_URL:-}"
+      # Shown to a student in distress (e.g. a national child helpline); unset: none shown
+      TUTOR_SAFETY_HELPLINE: "${TUTOR_SAFETY_HELPLINE:-}"
       TUTOR_SERVICE_API_KEY: "${TUTOR_SERVICE_API_KEY:-}"
       # Accounts, sessions, profiles, learning history, conversation memory.
       # PostgreSQL: postgresql+psycopg://user:password@host:5432/tutor
@@ -242,6 +246,39 @@ services:
         - >-
           import urllib.request;
           urllib.request.urlopen('http://127.0.0.1:8003/health', timeout=2)
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Guard microservice (Qwen3Guard, CPU): safety check of student messages
+  # docker compose up -d guard
+  # ---------------------------------------------------------------------------
+  guard:
+    build:
+      context: .
+      dockerfile: backend/guard/Dockerfile
+    image: tuteur-inclusif-guard:local
+    environment:
+      GUARD_ENGINE: "${GUARD_ENGINE:-qwen}"
+      GUARD_MODEL: "${GUARD_MODEL:-Qwen/Qwen3Guard-Gen-0.6B}"
+      GUARD_DEVICE: "${GUARD_DEVICE:-cpu}"
+      GUARD_SERVICE_API_KEY: "${TUTOR_SERVICE_API_KEY:-}"
+      HF_TOKEN: "${HF_TOKEN:-}"
+    ports:
+      - "${GUARD_PORT:-8004}:8004"
+    volumes:
+      - guard_models:/models
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:8004/health', timeout=2)
       interval: 15s
       timeout: 3s
       retries: 5
@@ -482,4 +519,5 @@ volumes:
   tutor_rl_checkpoints:
   diffusion_models:
   speech_models:
+  guard_models:
 

@@ -94,6 +94,14 @@ class Settings(BaseSettings):
     speech_service_url: AnyHttpUrl | None = None
     speech_timeout_s: float = Field(180.0, gt=0, le=600)  # long texts, first call loads models
 
+    # Guard service (backend/guard, Qwen3Guard): screens each student message before the tutor
+    # answers. Unset: only the built-in distress phrases are checked. The guard being down never
+    # blocks a lesson (fail-open, logged).
+    guard_service_url: AnyHttpUrl | None = None
+    guard_timeout_s: float = Field(20.0, gt=0, le=120)  # sent with service_api_key, like the others
+    # Shown to a student in distress, e.g. a national child helpline. Unset: no number is shown.
+    safety_helpline: str | None = Field(None, max_length=200)
+
     # Accounts, sessions and conversation memory. SQLite locally, PostgreSQL in production
     # (e.g. postgresql+psycopg://user:password@host/tutor). Unset in development: a local SQLite
     # file; unset in test/staging: in-memory stores, no accounts (every request refused);

@@ -284,3 +284,40 @@ class StoredProfile(Base):
     subject_ref: Mapped[str] = mapped_column(String(64), primary_key=True)
     payload_json: Mapped[str] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
+
+
+# --- safety: alerts for the adults who look after a student ---------------------------------------
+
+
+class SafetyAlert(Base):
+    """A student's message that the guard flagged (danger, harmful request...).
+
+    Seen by the teachers of the student's classes and, in the student's account, by the parents
+    (behind the parent code). ``excerpt`` is the start of the message, nothing more.
+    """
+
+    __tablename__ = "safety_alerts"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    student_id: Mapped[str] = mapped_column(String(64), index=True)
+    kind: Mapped[str] = mapped_column(String(24))  # distress | harmful_request
+    severity: Mapped[str] = mapped_column(String(12))  # high | medium
+    categories: Mapped[str] = mapped_column(String(300), default="")  # comma-separated
+    source: Mapped[str] = mapped_column(String(24))  # guard | disclosure | guard+disclosure
+    excerpt: Mapped[str] = mapped_column(String(300))
+    conversation_id: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, index=True)
+    teacher_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    parent_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+
+class ParentAccess(Base):
+    """The parent code of a student's account: opens the parent space (alerts, progress report)."""
+
+    __tablename__ = "parent_access"
+
+    student_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    pin_hash: Mapped[str] = mapped_column(String(255))
+    failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)

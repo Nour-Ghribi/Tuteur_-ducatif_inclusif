@@ -23,9 +23,9 @@ const lesson = (scenes: unknown[]) =>
   specOf([{ type: "video_lesson", title: "La photosynthèse", scenes, language: "fr", credit: "Illustrations : IA" }]);
 
 describe("explanatory video", () => {
-  let play: ReturnType<typeof vi.fn>;
+  let play: ReturnType<typeof vi.fn<() => Promise<void>>>;
   beforeEach(() => {
-    play = vi.fn().mockResolvedValue(undefined);
+    play = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
     vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(play);
     vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
   });

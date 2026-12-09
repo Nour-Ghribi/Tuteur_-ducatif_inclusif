@@ -97,6 +97,7 @@ describe("application shell", () => {
       "Historique",
       "Mes classes",
       "Progression",
+      "Espace parent",
     ]);
     expect(screen.getByText("Léa")).toBeInTheDocument(); // the signed-in user's card
     expect(screen.getByRole("heading", { level: 1, name: "Apprendre" })).toBeInTheDocument();
@@ -609,5 +610,89 @@ describe("application shell", () => {
     expect(body).toMatchObject({ role: "student", invitation_token: "tok_abcdefghijklmnopqrstuvwxyz" });
     expect(window.location.search).toBe(""); // the token left the address bar
     expect(screen.queryByText(/déjà été utilisée/)).not.toBeInTheDocument();
+  });
+
+  it("lets a parent create a code, then see the alerts and the progress report of their child", async () => {
+    const user = userEvent.setup();
+    let codeSet = false;
+    let seen = false;
+    const alert = {
+    id: "al-1",
+    student_ref: "u-student",
+    student_name: "Léa",
+    kind: "harmful_request",
+    severity: "high",
+    categories: ["Violent"],
+    excerpt: "où acheter une arme ?",
+    conversation_id: "c-1",
+    created_at: "2026-12-09T10:00:00Z",
+    seen: false,
+  };
+    signedInStudent({
+      "GET /parent-space": () => json({ code_set: codeSet, locked: false }),
+      "PUT /parent-space/code": () => {
+        codeSet = true;
+        return json(null, 204);
+      },
+      "POST /parent-space/alerts": (body: unknown) =>
+        (body as { code: string }).code === "2468"
+          ? json([{ ...alert, seen }])
+          : apiError(403, "wrong_parent_code"),
+      "POST /parent-space/alerts/al-1/seen": () => {
+        seen = true;
+        return json(null, 204);
+      },
+    });
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Espace parent" }));
+    expect(await screen.findByText(/code de 4 à 8 chiffres que votre enfant ne connaît pas/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Nouveau code parent (4 à 8 chiffres)"), "2468");
+    await user.type(screen.getByLabelText("Confirmer le code"), "2468");
+    await user.click(screen.getByRole("button", { name: "Créer le code et ouvrir" }));
+
+    expect(await screen.findByText("où acheter une arme ?")).toBeInTheDocument();
+    expect(screen.getByText("Demande dangereuse ou interdite")).toBeInTheDocument();
+    expect(screen.getByText(/violence ou armes/)).toBeInTheDocument();
+    expect(JSON.parse(callsTo(fetchMock, "PUT", "/parent-space/code")[0][1].body)).toEqual({ code: "2468" });
+    await user.click(screen.getByRole("button", { name: "Marquer comme vue" }));
+    expect(await screen.findByText(/Vue$/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Bilan de progression" })).toBeInTheDocument();
+
+    // Closing forgets the code: a wrong one is refused
+    await user.click(screen.getByRole("button", { name: "Fermer l'espace parent" }));
+    await user.type(await screen.findByLabelText("Code parent"), "1111");
+    await user.click(screen.getByRole("button", { name: "Ouvrir l'espace parent" }));
+    expect(await screen.findByText("Code incorrect.")).toBeInTheDocument();
+  });
+
+  it("shows a teacher the safety alerts of their students", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(
+      server({
+        "GET /auth/me": TEACHER,
+        "GET /classes": [],
+        "GET /safety/alerts": [{
+    id: "al-1",
+    student_ref: "u-student",
+    student_name: "Léa",
+    kind: "distress",
+    severity: "high",
+    categories: [],
+    excerpt: "mon oncle me frappe",
+    conversation_id: "c-1",
+    created_at: "2026-12-09T10:00:00Z",
+    seen: false,
+  }],
+        "POST /safety/alerts/al-1/seen": () => json(null, 204),
+      }),
+    );
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Alertes" }));
+    expect(await screen.findByText("mon oncle me frappe")).toBeInTheDocument();
+    expect(screen.getByText("L'élève semble en danger ou en détresse")).toBeInTheDocument();
+    expect(screen.getByText("Urgent")).toBeInTheDocument();
+    expect(screen.getByText("1 alerte(s) pas encore vue(s).")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Marquer comme vue" }));
+    expect(callsTo(fetchMock, "POST", "/safety/alerts/al-1/seen")).toHaveLength(1);
   });
 });
