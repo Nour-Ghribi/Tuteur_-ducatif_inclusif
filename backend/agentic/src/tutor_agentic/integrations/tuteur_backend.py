@@ -132,6 +132,11 @@ class _TuteurAdapter(ResilientAdapter):
         super().__init__(**kwargs)
         self._tutor = tutor
 
+    @property
+    def tutor(self) -> Any:
+        """The GenAI module's Tutor (the course corpus uses its vector search)."""
+        return self._tutor
+
     async def _in_thread(self, operation: str, fn: Callable[[], Any]) -> Any:
         async def call() -> Any:
             try:

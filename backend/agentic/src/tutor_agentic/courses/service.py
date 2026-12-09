@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -267,6 +268,26 @@ class CourseService:
         with self._db.session() as session:
             course = session.get(Course, course_id)
             return course.title if course is not None else None
+
+    def course_files(self, course_id: str) -> dict[str, tuple[str, Callable[[], list[tuple]]]]:
+        """Readable documents of a course, for an outside index (the GenAI module's vector
+        store): document id -> (filename, function returning its pages as (number, text)).
+        The file is only read when the function is called."""
+        with self._db.session() as session:
+            documents = session.execute(
+                select(CourseDocument.id, CourseDocument.filename).where(
+                    CourseDocument.course_id == course_id, CourseDocument.status == "ready"
+                )
+            ).all()
+
+        def reader(document_id: str, filename: str) -> Callable[[], list[tuple]]:
+            def read() -> list[tuple]:
+                data = (self._files / document_id).read_bytes()
+                return [(p.number, p.text) for p in extract_pages(filename, data)]
+
+            return read
+
+        return {d.id: (d.filename, reader(d.id, d.filename)) for d in documents}
 
     def is_course(self, course_id: str) -> bool:
         with self._db.session() as session:

@@ -577,3 +577,95 @@ def test_a_request_without_subject_continues_the_conversation(setup, make_app):
     text = json.dumps(quiz.json()["ui"], ensure_ascii=False)
     assert "crossing-over" in text or "meiose" in text
     assert "testicule" not in text
+
+
+# --- the GenAI module's vector search for platform courses ----------------------------------
+
+
+class _Hit:
+    def __init__(self, doc_id: str, page: int, text: str) -> None:
+        self.id, self.text, self.score = f"{doc_id}-p{page}-c0", text, 0.9
+        self.metadata = {"doc_id": doc_id, "page": page}
+
+
+class _VectorTutor:
+    """Stands for the module's Tutor with a real vector store (``store.collection`` exists)."""
+
+    def __init__(self, fail: bool = False) -> None:
+        self.store = type("Store", (), {"collection": object()})()
+        self.fail = fail
+        self.searches: list[tuple[str, dict]] = []
+
+    def search(self, question: str, k: int | None = None, where: dict | None = None):
+        if self.fail:
+            raise RuntimeError("index unavailable")
+        self.searches.append((question, where))
+        return [_Hit("doc-indexed", 2, "La chlorophylle capte la lumière."),
+                _Hit("doc-txt", 0, "Notes sans pages.")]
+
+
+class _Inner:
+    def __init__(self, tutor) -> None:
+        self.tutor = tutor
+
+
+@pytest.fixture
+def synced(monkeypatch):
+    pytest.importorskip("tuteur.course_index")
+    import tuteur.course_index
+
+    calls: list[tuple[str, dict]] = []
+
+    def fake_sync(store, course_id, documents):
+        calls.append((course_id, {d: (name, read()) for d, (name, read) in documents.items()}))
+        return {}
+
+    monkeypatch.setattr(tuteur.course_index, "sync_course", fake_sync)
+    return calls
+
+
+async def test_subject_questions_use_the_module_vector_search(setup, make_app, synced):
+    from tutor_agentic.courses import CourseRetrievalAdapter
+    from tutor_agentic.integrations.contracts import RetrievalRequest
+
+    teacher, _, _, _, course = setup
+    notes = upload(
+        teacher, f"/courses/{course['id']}/documents", "notes.txt", PHOTOSYNTHESIS.encode()
+    ).json()
+    tutor = _VectorTutor()
+    adapter = CourseRetrievalAdapter(_Inner(tutor), make_app.courses)
+
+    response = await adapter.retrieve(
+        RetrievalRequest(query="Que capte la chlorophylle ?", course_id=course["id"], top_k=5)
+    )
+    assert response.index_version == "platform-courses-tuteur-v1"
+    assert tutor.searches == [("Que capte la chlorophylle ?", {"course_id": course["id"]})]
+    # the course's files were handed to the module's index, with their text
+    (course_id, documents), = synced
+    assert course_id == course["id"] and documents[notes["id"]][0] == "notes.txt"
+    assert "chlorophylle" in documents[notes["id"]][1][0][1]
+    assert [c.source.page for c in response.chunks] == [2, None]  # page 0 = no page
+
+
+async def test_chapters_overviews_and_failures_keep_the_platform_search(setup, make_app, synced):
+    from tutor_agentic.courses import CourseRetrievalAdapter
+    from tutor_agentic.integrations.contracts import RetrievalRequest
+
+    teacher, _, _, _, course = setup
+    _textbook_course(teacher, course)
+    tutor = _VectorTutor()
+    adapter = CourseRetrievalAdapter(_Inner(tutor), make_app.courses)
+
+    for query in ("Fais un quiz sur le premier chapitre", "La photosynthèse"):  # part / title only
+        response = await adapter.retrieve(
+            RetrievalRequest(query=query, course_id=course["id"], top_k=5)
+        )
+        assert response.index_version == "platform-courses-bm25-v1"
+    assert tutor.searches == []
+
+    broken = CourseRetrievalAdapter(_Inner(_VectorTutor(fail=True)), make_app.courses)
+    response = await broken.retrieve(
+        RetrievalRequest(query="Que produit le testicule ?", course_id=course["id"], top_k=5)
+    )
+    assert response.index_version == "platform-courses-bm25-v1"
+    assert "testicule" in " ".join(c.text for c in response.chunks)
