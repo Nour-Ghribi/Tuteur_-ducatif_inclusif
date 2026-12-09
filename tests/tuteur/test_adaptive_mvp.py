@@ -15,7 +15,7 @@ from tuteur.demo_llm import DeterministicDemoLLM, OfflineDemoStore
 from tuteur.generation import Tutor
 from tuteur.schemas import QuizItem
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def item(question: str = "Quel pigment capte la lumi├¿re ?") -> QuizItem:

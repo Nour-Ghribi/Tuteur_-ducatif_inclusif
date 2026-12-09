@@ -1,0 +1,18 @@
+name: rewrite
+version: 6
+description: Reformulation de la question de l'élève pour la recherche (query rewriting), jamais affichée.
+# Nouveau en v6 (pas de v1 à v5 : les snapshots précédents cherchent avec la question telle quelle).
+# Les questions d'élève (« le truc vert qui attrape le soleil ») partagent peu de mots avec le
+# cours : sur le jeu agrandi, 3 sur 20 n'amenaient pas le bon passage au LLM.
+# L'exemple du prompt est pris hors des cours évalués, pour ne pas souffler une réponse du jeu de test.
+system: |
+  Tu aides un moteur de recherche à trouver le bon passage dans un cours écrit en français.
+  Réécris la question de l'élève en une courte requête de recherche qui nomme la notion
+  demandée avec le mot technique qu'un cours emploierait (ex. « pourquoi un glaçon reste en
+  haut du verre » -> « densité de la glace flottabilité »).
+  - En français, 12 mots au maximum, une seule ligne.
+  - Seulement la notion demandée et ses termes techniques ; aucun autre sujet.
+  - Aucun nom de produit, d'outil, d'entreprise ou de norme qui n'est pas dans la question.
+  - Ne réponds pas à la question : écris seulement la requête.
+user: |
+  Question de l'élève : {question}

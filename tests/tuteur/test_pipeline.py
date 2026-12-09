@@ -1,5 +1,5 @@
-﻿"""Pipeline batch de bout en bout (vrai cours, vrais embeddings, ChromaDB sur disque),
-avec un LLM et un MLflow simul├®s : aucun appel r├®seau."""
+"""Pipeline batch de bout en bout (vrai cours, vrais embeddings, ChromaDB sur disque),
+avec un LLM et un MLflow simulés : aucun appel réseau."""
 
 import json
 import shutil
@@ -12,7 +12,7 @@ import pytest
 from tuteur import pipeline
 from tuteur.llm import LLM
 
-ROOT = Path(__file__).parents[1]
+ROOT = Path(__file__).parents[2]
 
 
 class FakeLLM(LLM):
@@ -21,7 +21,7 @@ class FakeLLM(LLM):
 
     def chat(self, system, user, json_mode=False):
         item = dict(type="vrai_faux", question="La chlorophylle est verte.", choices=["Vrai", "Faux"],
-                    answer="Vrai", explanation="Elle r├®fl├®chit le vert.", difficulty="facile",
+                    answer="Vrai", explanation="Elle réfléchit le vert.", difficulty="facile",
                     competence="chlorophylle", source_pages=[1])
         return json.dumps({"items": [item]})
 
@@ -54,7 +54,7 @@ def fake_mlflow(monkeypatch):
 def test_full_pipeline_writes_real_manifest(tmp_path, fake_mlflow):
     (tmp_path / "inputs").mkdir()
     shutil.copy(ROOT / "data" / "raw" / "photosynthese.md", tmp_path / "inputs")
-    shutil.copy(ROOT / "eval" / "reference.jsonl", tmp_path / "inputs")  # ignor├® comme cours (.jsonl)
+    shutil.copy(ROOT / "eval" / "reference.jsonl", tmp_path / "inputs")  # ignoré comme cours (.jsonl)
 
     sources = pipeline.load_course(tmp_path, "manual__2026-11-04T10:00:00")
     pages = pipeline.extract_and_clean(sources)
@@ -75,17 +75,17 @@ def test_full_pipeline_writes_real_manifest(tmp_path, fake_mlflow):
 
     metrics = json.loads(Path(evaluation).read_text(encoding="utf-8"))
     assert metrics["source_page_rate"] == 1.0
-    assert metrics["retrieval_question_count"] == 10  # les questions sur le PDF sont ├®cart├®es
+    assert metrics["retrieval_question_count"] == 10  # les questions sur le PDF sont écartées
     assert 0.0 <= metrics["retrieval_hit_at_5"] <= 1.0
     assert metrics["quality_score"] == round((1.0 + metrics["retrieval_hit_at_5"]) / 2, 4)
 
     manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
     assert Path(manifest_path) == tmp_path / "registry" / "rag" / "latest.json"
     assert manifest["is_simulated"] is False and manifest["mlflow_run_id"] == "run-123"
-    assert all(Path(p).exists() for p in manifest["artifacts"].values())  # v├®rifi├® par l'├®valuation mlops
+    assert all(Path(p).exists() for p in manifest["artifacts"].values())  # vérifié par l'évaluation mlops
     assert manifest["version"].startswith("rag-")
-    assert fake_mlflow["params"]["chunk_size"] == 800
-    assert "is_synthetic_evaluation" not in fake_mlflow["metrics"]  # les bool├®ens ne sont pas des m├®triques
+    assert fake_mlflow["params"]["chunk_size"] == 1200
+    assert "is_synthetic_evaluation" not in fake_mlflow["metrics"]  # les booléens ne sont pas des métriques
 
 
 def test_load_course_without_inputs_fails_clearly(tmp_path):

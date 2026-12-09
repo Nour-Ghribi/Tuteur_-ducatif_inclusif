@@ -98,8 +98,8 @@ def _image_description_chunks(
 
 def chunk_document(
     doc: Document,
-    size: int = 800,
-    overlap: int = 150,
+    size: int = 1200,
+    overlap: int = 225,
     include_image_descriptions: bool = True,
 ) -> list[Chunk]:
     """Produce text chunks (and optionally image-description chunks) for a Document.

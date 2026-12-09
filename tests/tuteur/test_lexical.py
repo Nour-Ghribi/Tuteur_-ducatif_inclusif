@@ -1,16 +1,16 @@
-﻿from tuteur.lexical import BM25, rrf, tokenize
+from tuteur.lexical import BM25, rrf, tokenize
 
 
 def test_tokenize_normalizes_french():
     assert tokenize("Les Stomates sont des orifices") == ["stomate", "orifice"]
-    assert tokenize("G├®n├®rer 5 ├á 10 quiz") == ["generer", "5", "10", "quiz"]
+    assert tokenize("Générer 5 à 10 quiz") == ["generer", "5", "10", "quiz"]
 
 
 def test_bm25_prefers_document_with_rare_query_terms():
     docs = [
-        "La photosynth├¿se se d├®roule dans les feuilles.",
-        "Indexation RAG et g├®n├®ration de 5 ├á 10 quiz par chapitre.",
-        "Le MLOps versionne les donn├®es avec DVC.",
+        "La photosynthèse se déroule dans les feuilles.",
+        "Indexation RAG et génération de 5 à 10 quiz par chapitre.",
+        "Le MLOps versionne les données avec DVC.",
     ]
     scores = BM25(docs).scores("Combien de quiz par chapitre ?")
     assert max(range(3), key=scores.__getitem__) == 1

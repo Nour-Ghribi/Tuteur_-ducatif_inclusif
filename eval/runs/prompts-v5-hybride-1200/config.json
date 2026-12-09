@@ -1,0 +1,16 @@
+{
+  "label": "prompts-v5-hybride-1200",
+  "generator": "openai/gpt-oss-120b",
+  "prompts": [
+    "answer@v3",
+    "quiz@v2",
+    "remediation@v2",
+    "styles@v5"
+  ],
+  "top_k": 5,
+  "search_mode": "hybride",
+  "chunk_size": 1200,
+  "query_rewrite": false,
+  "rerank_model": "",
+  "started": "2026-12-08T20:00:21"
+}

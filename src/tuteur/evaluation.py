@@ -30,6 +30,7 @@ from tuteur.config import Settings, get_settings
 from tuteur.generation import Tutor
 from tuteur.llm import LLM
 from tuteur.prompts import READING_LEVELS, load_prompt, styles_tag
+from tuteur.rewrite import rewrite_available
 from tuteur.vectorstore import VectorStore
 
 EVAL_DIR = Path("eval")
@@ -44,10 +45,12 @@ def load_jsonl(path: Path) -> list[dict]:
 
 # ---------- Retrieval ----------
 
-def retrieval_metrics(store: VectorStore, refs: list[dict], k: int) -> dict:
+def retrieval_metrics(store: VectorStore, refs: list[dict], k: int, search: Callable | None = None) -> dict:
+    """`search` : fonction de recherche à évaluer (défaut store.search ; Tutor.search pour inclure
+    la reformulation de la question)."""
     hits1, hits3, hitsk, rr, src1 = [], [], [], [], []
     for r in refs:
-        results = store.search(r["question"], k=k)
+        results = (search or store.search)(r["question"], k=k)
         ranks = [i for i, res in enumerate(results, 1) if r["evidence"].lower() in res.text.lower()]
         first = ranks[0] if ranks else None
         hits1.append(first == 1)
@@ -133,6 +136,91 @@ def format_chunk_experiment(report: dict) -> str:
             name, mode = key.split(".")
             lines.append(f"{row['chunk_size']:>7} {row['chunk_overlap']:>9} {row['chunks']:>8}  {name:<12} {mode:<8} "
                          f"{m['hit@1']:>6.2f} {m[f'hit@{k}']:>6.2f} {m['mrr']:>6.2f}")
+    return "\n".join(lines)
+
+
+def rewrite_experiment(k: int | None = None) -> dict:
+    """Recherche avec et sans reformulation de la question (prompt rewrite, snapshot v6), sur les
+    questions de référence et reformulées dont le cours est indexé. Seul le LLM de reformulation
+    est appelé (une fois par question) ; les reformulations sont gardées dans
+    eval/runs/rewrite/rewrites.json, donc relancer ne les redemande pas."""
+    settings = get_settings()
+    k = k or settings.top_k
+    plain = VectorStore(settings)
+    sources = set(plain.documents().values())
+    rewriting = Tutor(store=VectorStore(settings.model_copy(update={"query_rewrite": True, "prompt_version": None})))
+    cache = RunDir("rewrite")
+    rewriting._rewrites = cache.load("rewrites") or {}
+
+    def search(question: str, k: int | None = None):
+        results = rewriting.search(question, k=k)
+        cache.save("rewrites", rewriting._rewrites)  # au fil de l'eau : un quota épuisé ne perd rien
+        return results
+
+    report = {"date": datetime.now().isoformat(timespec="seconds"), "k": k,
+              "prompt": load_prompt("rewrite", 6).tag, "rewriter": rewriting.rewriter.model, "sets": {}}
+    for name in ("reference", "paraphrases"):
+        refs = [r for r in load_jsonl(EVAL_DIR / f"{name}.jsonl") if r.get("source") in sources and r.get("evidence")]
+        report["sets"][name] = {
+            "questions": len(refs),
+            "sans": retrieval_metrics(plain, refs, k),
+            "avec": retrieval_metrics(plain, refs, k, search=search),
+        }
+    report["rewrites"] = rewriting._rewrites
+    return report
+
+
+def search_variants_experiment(rerank_model: str, k: int | None = None) -> dict:
+    """Compare 4 recherches sur les mêmes questions : de base, + reformulation, + reranker, + les
+    deux. Les reformulations viennent du cache de `tuteur eval --reformulation` (aucun appel LLM
+    pour les questions déjà reformulées) ; le reranker tourne en local."""
+    settings = get_settings()
+    k = k or settings.top_k
+    base = VectorStore(settings.model_copy(update={"rerank_model": ""}))
+    reranked = VectorStore(settings.model_copy(update={"rerank_model": rerank_model}), client=base.client)
+    reranked.__dict__["_model"] = base._model  # un seul modèle d'embedding en mémoire
+    sources = set(base.documents().values())
+    rewrites = RunDir("rewrite").load("rewrites") or {}
+
+    def searcher(store: VectorStore, rewrite: bool):
+        if not rewrite:
+            return store.search
+        return lambda q, k=None: store.search(q, k=k, extra_queries=[rewrites[q]] if rewrites.get(q) else None)
+
+    variants = {"base": searcher(base, False), "reformulation": searcher(base, True),
+                "reranker": searcher(reranked, False), "les deux": searcher(reranked, True)}
+    report = {"date": datetime.now().isoformat(timespec="seconds"), "k": k, "rerank_model": rerank_model,
+              "sets": {}}
+    for name in ("reference", "paraphrases"):
+        refs = [r for r in load_jsonl(EVAL_DIR / f"{name}.jsonl") if r.get("source") in sources and r.get("evidence")]
+        missing = [r["id"] for r in refs if r["question"] not in rewrites]
+        if missing:
+            raise RuntimeError(f"Reformulations absentes du cache pour {missing} : lancer d'abord tuteur eval --reformulation")
+        report["sets"][name] = {"questions": len(refs),
+                                **{v: retrieval_metrics(base, refs, k, search=fn) for v, fn in variants.items()}}
+    return report
+
+
+def format_variants_experiment(report: dict) -> str:
+    k = report["k"]
+    names = ("base", "reformulation", "reranker", "les deux")
+    lines = [f"Reranker : {report['rerank_model']} · k = {k}", "",
+             f"{'jeu':<13} {'métrique':<8} " + " ".join(f"{n:>13}" for n in names), "-" * 80]
+    for name, s in report["sets"].items():
+        for m in ("hit@1", "hit@3", f"hit@{k}", "mrr"):
+            label = f"{name} ({s['questions']})"
+            lines.append(f"{label:<13} {m:<8} " + " ".join(f"{s[n][m]:>13.2f}" for n in names))
+    return "\n".join(lines)
+
+
+def format_rewrite_experiment(report: dict) -> str:
+    k = report["k"]
+    lines = [f"Reformulation : {report['prompt']} ({report['rewriter']}) · k = {k}", "",
+             f"{'jeu':<13} {'questions':>9}  {'métrique':<8} {'sans':>6} {'avec':>6}    Δ", "-" * 58]
+    for name, s in report["sets"].items():
+        for m in ("hit@1", "hit@3", f"hit@{k}", "mrr"):
+            a, b = s["sans"][m], s["avec"][m]
+            lines.append(f"{name:<13} {s['questions']:>9}  {m:<8} {a:>6.2f} {b:>6.2f} {b - a:+6.2f}")
     return "\n".join(lines)
 
 
@@ -392,20 +480,25 @@ def run(
     judge_slug = re.sub(r"[^A-Za-z0-9.-]+", "-", settings.judge["model"])
 
     prompts = [load_prompt(n).tag for n in ("answer", "quiz", "remediation")] + [styles_tag()]
+    if settings.query_rewrite and rewrite_available():
+        prompts.append(f"{load_prompt('rewrite').tag}:{tutor.rewriter.model}")
     # Numéro du snapshot = plus haute version présente (answer@v3 + styles@v4 -> prompts-v4).
-    snapshot = max(int(tag.rsplit("@v", 1)[1]) for tag in prompts)
+    snapshot = max(int(re.search(r"@v(\d+)", tag).group(1)) for tag in prompts)  # « rewrite@v6:modèle » compris
     label = label or f"prompts-v{snapshot}" + (
         "" if settings.search_mode == "dense" else f"-{settings.search_mode}")
     rd = RunDir(label)
     # Ce qui détermine les réponses générées : si ça change, le cache n'est plus valable.
     config = {"label": label, "generator": settings.llm_model, "prompts": prompts, "top_k": settings.top_k,
-              "search_mode": settings.search_mode}
+              "search_mode": settings.search_mode, "chunk_size": settings.chunk_size,
+              "query_rewrite": settings.query_rewrite and rewrite_available(),
+              "rerank_model": settings.rerank_model}
     previous = rd.load("config")
     if previous:
-        previous = {"search_mode": "dense", **previous}  # les premiers runs étaient tous en dense
+        previous = {"search_mode": "dense", "chunk_size": 800, "query_rewrite": False, "rerank_model": "", **previous}  # premiers runs : dense, 800 car.
     if previous and {k: previous.get(k) for k in config} != config:
         raise RuntimeError(f"eval/runs/{label} a été produit avec une autre configuration : {previous}. "
-                           "Changez de --label ou supprimez ce dossier.")
+                           "Changez de --label ou supprimez ce dossier (pour rejouer un ancien run sans "
+                           "reranker : RERANK_MODEL= dans l'environnement).")
     rd.save("config", {**config, "started": (previous or {}).get("started") or datetime.now().isoformat(timespec="seconds")})
 
     refs = load_jsonl(EVAL_DIR / "reference.jsonl")
@@ -414,11 +507,12 @@ def run(
                     "date": datetime.now().isoformat(timespec="seconds"), "summary": {}, "complete": True}
 
     report["summary"]["retrieval"] = rd.stage(
-        "retrieval", lambda: retrieval_metrics(store, in_scope, settings.top_k))
+        "retrieval", lambda: retrieval_metrics(store, in_scope, settings.top_k, search=tutor.search))
     # Questions reformulées avec peu de mots du cours : teste la robustesse aux formulations d'élèves.
     report["summary"]["retrieval_paraphrases"] = rd.stage(
         "retrieval_paraphrases",
-        lambda: retrieval_metrics(store, load_jsonl(EVAL_DIR / "paraphrases.jsonl"), settings.top_k))
+        lambda: retrieval_metrics(store, load_jsonl(EVAL_DIR / "paraphrases.jsonl"), settings.top_k,
+                                  search=tutor.search))
 
     for level in READING_LEVELS:
         def answer_all(level=level):
@@ -433,7 +527,11 @@ def run(
             return [partial[r["id"]] for r in refs]
 
         rows = rd.stage(f"answers_{level}", answer_all)
-        rows = [{**row, **readability(row["answer"])} for row in rows]  # recalcul : sans LLM, toujours à jour
+        # Lisibilité recalculée (sans LLM). La référence est relue dans reference.jsonl : la corriger
+        # fait re-juger la question, sans régénérer la réponse.
+        current = {r["id"]: r.get("reference") for r in refs}
+        rows = [{**row, **readability(row["answer"]), "answered_reference": row.get("reference"),
+                 "reference": current.get(row["id"], row.get("reference"))} for row in rows]
         scoped = [row for row in rows if row["source"]]
         out = [row for row in rows if not row["source"]]
 
@@ -445,17 +543,20 @@ def run(
         cache_name = f"{judge_mode}-{judge_slug}_{level}"
         cached = rd.load(cache_name) or {}
         todo = [row for row in scoped if not cached.get(row["id"]) or
-                any(n not in cached[row["id"]] for n in names)]
+                any(n not in cached[row["id"]] for n in names) or
+                cached[row["id"]].get("reference", row["answered_reference"]) != row["reference"]]
         if todo:
             print(f"· {cache_name} ({len(todo)} réponses à juger)")
             if judge_mode == "leger":
                 for row in todo:
                     if scores := light_judge(judge, row):
-                        cached[row["id"]] = scores
+                        cached[row["id"]] = {**scores, "reference": row["reference"]}
                         rd.save(cache_name, cached)  # sauvegarde au fil de l'eau
             else:
                 for row, sc in zip(todo, ragas_scores(todo, settings, names)):
-                    cached[row["id"]] = {**cached.get(row["id"], {}), **{k: v for k, v in sc.items() if v is not None}}
+                    previous = cached.get(row["id"], {}) if cached.get(row["id"], {}).get("reference") == row["reference"] else {}
+                    cached[row["id"]] = {**previous, **{k: v for k, v in sc.items() if v is not None},
+                                         "reference": row["reference"]}
                 rd.save(cache_name, cached)
         else:
             print(f"· {cache_name} (déjà calculé)")

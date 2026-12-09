@@ -6,3 +6,6 @@ data/chroma/
 data/images/
 .pytest_cache/
 *.sqlite3
+
+# Cours SOA du jeu de test (PDF du professeur, à demander ; indexer avec tuteur ingest)
+data/raw/soa/

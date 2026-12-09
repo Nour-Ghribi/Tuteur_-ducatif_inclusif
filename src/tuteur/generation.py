@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from tuteur.citations import check_citations, strip_invalid_citations
 from tuteur.llm import LLM
 from tuteur.prompts import DEFAULT_CONTEXT_FORMAT, load_prompt
+from tuteur.rewrite import rewrite_available, rewrite_query
 from tuteur.schemas import Answer, Difficulty, Quiz, Remediation
 
 if TYPE_CHECKING:  # chromadb n'est chargé que si le Tutor construit lui-même sa base
@@ -25,13 +26,30 @@ def format_context(results: list[SearchResult], fmt: str = DEFAULT_CONTEXT_FORMA
 
 
 class Tutor:
-    def __init__(self, store: VectorStore | None = None, llm: LLM | None = None):
+    def __init__(self, store: VectorStore | None = None, llm: LLM | None = None, rewriter: LLM | None = None):
         if store is None:
             from tuteur.vectorstore import VectorStore
 
             store = VectorStore()
         self.store = store
         self.llm = llm or LLM()
+        model = getattr(self.store.settings, "rewrite_model", "") if hasattr(self.store, "settings") else ""
+        # La reformulation est une tâche courte : un modèle plus petit suffit (REWRITE_MODEL).
+        self.rewriter = rewriter or (LLM(self.store.settings, model=model, temperature=0) if model else self.llm)
+        self._rewrites: dict[str, str] = {}
+
+    def search(self, question: str, k: int | None = None, where: dict | None = None) -> list[SearchResult]:
+        """Recherche des passages ; avec QUERY_REWRITE, cherche aussi avec la question reformulée."""
+        settings = getattr(self.store, "settings", None)
+        if not (settings is not None and getattr(settings, "query_rewrite", False) and rewrite_available()):
+            return self.store.search(question, k=k, where=where)
+        if question not in self._rewrites:
+            try:
+                self._rewrites[question] = rewrite_query(self.rewriter, question)
+            except Exception:  # quota, réseau : on cherche sans reformulation plutôt que d'échouer
+                return self.store.search(question, k=k, where=where)
+        rewrite = self._rewrites[question]
+        return self.store.search(question, k=k, where=where, extra_queries=[rewrite] if rewrite else None)
 
     def ask(
         self,
@@ -42,7 +60,7 @@ class Tutor:
         needs: Sequence[str] = (),
         k: int | None = None,
     ) -> Answer:
-        results = self.store.search(question, k=k)
+        results = self.search(question, k=k)
         prompt = load_prompt("answer")
         context = format_context(results, prompt.context_format)
         system, user = prompt.render(
@@ -84,7 +102,7 @@ class Tutor:
         if doc_id and pages:
             results = self.store.get_pages(doc_id, pages)
         elif topic:
-            results = self.store.search(topic, k=max(self.store.settings.top_k, n))
+            results = self.search(topic, k=max(self.store.settings.top_k, n))
         else:
             raise ValueError("Préciser `topic` ou (`doc_id` et `pages`).")
         if not results:
