@@ -1,0 +1,34 @@
+{
+  "request_id": "f4f02a251bad452592c1666217d6d567",
+  "workflow": "experience",
+  "intent": "explain",
+  "status": "degraded",
+  "ui": {
+    "schema_version": "1.0",
+    "blocks": [
+      {
+        "type": "callout",
+        "tone": "info",
+        "message_code": "no_course_content",
+        "text": null
+      }
+    ],
+    "meta": {
+      "language": "fr",
+      "grounding": "not_applicable",
+      "sources": [],
+      "verification": null,
+      "simulated": true,
+      "simulated_services": [
+        "rag"
+      ],
+      "fallback_used": false,
+      "warnings": [
+        "no_context_found"
+      ],
+      "prompt_version": null,
+      "model_id": null
+    }
+  },
+  "conversation_id": "8e776aa6851e4e84bcf8cd51b0a37c1f"
+}
