@@ -38,11 +38,13 @@ _COGNITIVE: dict[CognitiveNeed, dict] = {
     CognitiveNeed.ADHD: {
         "short_segments": True,
         "audio_enabled": True,
+        "karaoke_mode": True,  # the highlighted word anchors attention on what is being read
         "reduced_visual_complexity": True,
     },
     CognitiveNeed.ADD: {
         "short_segments": True,
         "audio_enabled": True,
+        "karaoke_mode": True,
     },
     CognitiveNeed.AUTISM: {
         "simplified_language": True,

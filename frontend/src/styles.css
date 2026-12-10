@@ -78,6 +78,69 @@
   }
 }
 
+/* Adapt the interface palette as well as result-state colours for declared colour vision needs. */
+:root[data-color-vision="protanopia"],
+:root[data-color-vision="deuteranopia"] {
+  --brand: #005a9c;
+  --brand-strong: #004578;
+  --brand-soft: #eaf3fa;
+  --brand-tint: #cfe4f2;
+  --accent-text: #fff;
+  --focus: #005a9c;
+  --ok: #0b5cad;
+  --ok-bg: #e6f0fb;
+  --ko: #b35900;
+  --ko-bg: #fdf0e3;
+  --warn: #6b4e00;
+  --warn-bg: #fdf6dc;
+}
+:root[data-color-vision="tritanopia"] {
+  --brand: #a61b5b;
+  --brand-strong: #8a1349;
+  --brand-soft: #fce8f1;
+  --brand-tint: #f5c5da;
+  --accent-text: #fff;
+  --focus: #8a1349;
+  --ok: #00736b;
+  --ok-bg: #e2f5f3;
+  --ko: #c2185b;
+  --ko-bg: #fce8f0;
+  --warn: #5c3d99;
+  --warn-bg: #f1ecfb;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-color-vision="protanopia"],
+  :root[data-color-vision="deuteranopia"] {
+    --brand: #8ecbff;
+    --brand-strong: #b5ddff;
+    --brand-soft: #17334a;
+    --brand-tint: #244b68;
+    --accent-text: #07131d;
+    --focus: #8ecbff;
+    --ok: #8ecbff;
+    --ok-bg: #172d40;
+    --ko: #ffbd80;
+    --ko-bg: #3a2617;
+    --warn: #ffe082;
+    --warn-bg: #332b16;
+  }
+  :root[data-color-vision="tritanopia"] {
+    --brand: #ff8bb5;
+    --brand-strong: #ffc1d6;
+    --brand-soft: #3a1c2a;
+    --brand-tint: #5c2a40;
+    --accent-text: #1b0711;
+    --focus: #ffb6d0;
+    --ok: #72d6cc;
+    --ok-bg: #12312e;
+    --ko: #ff9fbe;
+    --ko-bg: #3a1d2b;
+    --warn: #c8a9ff;
+    --warn-bg: #2b2040;
+  }
+}
+
 :root[data-high-contrast] {
   --brand: #ffff00;
   --brand-strong: #ffff00;
@@ -2303,26 +2366,4 @@ th {
 }
 :root[data-reduced] .tutor-avatar {
   display: none;
-}
-
-/* Colour vision: the right / wrong / warning colours become ones the student can tell apart
-   (blue / orange for red-green deficiencies, red / teal for blue-yellow). Icons stay as well. */
-:root[data-color-vision="protanopia"],
-:root[data-color-vision="deuteranopia"] {
-  --ok: #0b5cad;
-  --ok-bg: #e6f0fb;
-  --ko: #b35900;
-  --ko-bg: #fdf0e3;
-  --warn: #6b4e00;
-  --warn-bg: #fdf6dc;
-}
-:root[data-color-vision="tritanopia"] {
-  --ok: #00736b;
-  --ok-bg: #e2f5f3;
-  --ko: #c2185b;
-  --ko-bg: #fce8f0;
-  --warn: #5c3d99;
-  --warn-bg: #f1ecfb;
-  --brand: #a61b5b;
-  --brand-strong: #8a1349;
 }
