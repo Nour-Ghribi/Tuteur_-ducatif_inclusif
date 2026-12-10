@@ -1,5 +1,5 @@
 {
-  "request_id": "1518956b12f247d4965c085a31807f1a",
+  "request_id": "3917f5a4f3a849438ddd83042530e1b2",
   "workflow": "experience",
   "intent": "flashcards",
   "status": "ok",
@@ -46,7 +46,7 @@
       }
     ],
     "meta": {
-      "language": null,
+      "language": "fr",
       "grounding": "context_provided",
       "sources": [
         {
@@ -78,5 +78,6 @@
       "prompt_version": "mock-0.1",
       "model_id": "mock-template"
     }
-  }
+  },
+  "conversation_id": "a51ce662c7704bbfa558263011d22ba4"
 }

@@ -63,10 +63,22 @@ class ContextPassage(StrictModel):
     trust: Literal["untrusted"] = "untrusted"
 
 
+LearnerNeed = Literal[
+    "dyslexia", "adhd", "add", "autism", "dyscalculia",
+    "low_vision", "blind", "color_vision", "hearing",
+]
+
+
 class GenerationPreferences(StrictModel):
     reading_level: Literal["simplified", "standard"] = "standard"
     max_segment_chars: int = Field(1200, ge=150, le=4000)
-    language: LanguageTag | None = None  # None: follow the course language
+    language: LanguageTag | None = None   # None: follow the course language
+    school_level: Literal[
+        "primary", "middle", "high", "university", "adult_learning"
+    ] = "middle"                          # from student profile, feeds prompt tone
+    # Needs the student declared in their profile (dyslexia, adhd, autism, blind...): each adds
+    # its own instructions to the prompt. Never inferred from behaviour.
+    needs: list[LearnerNeed] = Field(default_factory=list, max_length=10)
 
 
 class TopicAggregate(ContractModel):
@@ -82,13 +94,17 @@ class RemediationInput(StrictModel):
     student_answer: bounded(2000)
     correct_answer: bounded(1000)
     history: list[bounded(300)] = Field(default_factory=list, max_length=10)
-    competence: bounded(100) | None = None
+    strategy_id: Literal[
+        "A0_guided_hint",
+        "A1_simplified_explanation",
+        "A2_worked_example",
+        "A3_scaffolded_mcq",
+        "A4_targeted_revision",
+    ] | None = None
 
 
 class GenerationRequest(StrictModel):
     task: GenerationTask
-    course_id: Identifier | None = None
-    remediation_strategy_id: bounded(64) | None = None
     topic: bounded(200)
     learner_request: bounded(2000) | None = None  # untrusted learner text
     context: list[ContextPassage] = Field(default_factory=list, max_length=20)
@@ -179,6 +195,17 @@ class LearnerFeatures(StrictModel):
     level: Difficulty | None = None
     last_outcome: Literal["correct", "incorrect", "skipped"] | None = None
     declared_needs: list[bounded(64)] = Field(default_factory=list, max_length=10)
+    prior_answer_count: int | None = Field(None, ge=0)
+    skill_attempt_count_prior: int | None = Field(None, ge=0)
+    skill_accuracy_prior: float | None = Field(None, ge=0, le=1)
+    consecutive_failures: int | None = Field(None, ge=0)
+    recent_performance_trend: float | None = Field(None, ge=-1, le=1)
+    current_response_time_s: float | None = Field(None, ge=0)
+    time_since_previous_answer_s: float | None = Field(None, ge=0)
+    authored_question_difficulty: float | None = Field(None, ge=0, le=1)
+    prior_displayed_remediation_count: int | None = Field(None, ge=0)
+    prior_displayed_skill_remediation_count: int | None = Field(None, ge=0)
+    prior_observed_recovery_rate: float | None = Field(None, ge=0, le=1)
 
 
 class ActivityOption(StrictModel):
@@ -203,19 +230,43 @@ class RecommendationServiceResponse(ContractModel):
     policy_version: bounded(100) | None = None
     rationale: bounded(500) | None = None
     simulated: bool = False
+    proposed_strategy_id: Literal[
+        "A0_guided_hint", "A1_simplified_explanation", "A2_worked_example",
+        "A3_scaffolded_mcq", "A4_targeted_revision",
+    ]
+    delivered_strategy_id: Literal[
+        "A0_guided_hint", "A1_simplified_explanation", "A2_worked_example",
+        "A3_scaffolded_mcq", "A4_targeted_revision",
+    ]
+    substitution_reason: bounded(500) | None = None
+    policy_type: Literal["linucb", "rule_based_fallback"]
+    policy_provenance: Literal["simulation_trained", "rule_based_fallback"]
+    fallback_reason: bounded(500) | None = None
+    state_hash: bounded(128)
+    action_scores: dict[str, float] = Field(default_factory=dict)
 
 
 class OutcomeReport(StrictModel):
+    event_id: Identifier
     recommendation_id: Identifier
     student_ref: Identifier
     completed: bool
     score: float | None = Field(None, ge=0, le=1)
     time_spent_s: float | None = Field(None, ge=0)
+    delivered_strategy_id: Literal[
+        "A0_guided_hint", "A1_simplified_explanation", "A2_worked_example",
+        "A3_scaffolded_mcq", "A4_targeted_revision",
+    ]
+    recovered: bool | None = None
+    delivery_status: Literal["delivered", "not_delivered", "interrupted"] = "delivered"
 
 
 class OutcomeAckResponse(ContractModel):
     accepted: bool
     simulated: bool = False
+    duplicate: bool = False
+    update_status: Literal["updated", "frozen", "censored", "duplicate", "rejected"] = "frozen"
+    policy_version: bounded(120) | None = None
 
 
 # --- Learning records / reporting (owner to be confirmed: RL or MLOps teammate) -----------------

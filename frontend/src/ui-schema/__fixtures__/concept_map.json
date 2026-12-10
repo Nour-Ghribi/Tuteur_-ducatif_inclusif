@@ -1,5 +1,5 @@
 {
-  "request_id": "5be2a51c7229413aba82a1a4498b10bb",
+  "request_id": "1276e17edab041be8dd2f6445cea40b3",
   "workflow": "experience",
   "intent": "concept_map",
   "status": "ok",
@@ -57,7 +57,7 @@
       }
     ],
     "meta": {
-      "language": null,
+      "language": "fr",
       "grounding": "context_provided",
       "sources": [
         {
@@ -89,5 +89,6 @@
       "prompt_version": "mock-0.1",
       "model_id": "mock-template"
     }
-  }
+  },
+  "conversation_id": "1269074eb0354106a1ff1d77f1a89848"
 }

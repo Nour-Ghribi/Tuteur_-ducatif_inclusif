@@ -1,0 +1,491 @@
+{
+  "request_id": "009c11b099fb4363ab58e73f3c8a394c",
+  "workflow": "experience",
+  "intent": "explain",
+  "status": "ok",
+  "ui": {
+    "schema_version": "1.0",
+    "blocks": [
+      {
+        "type": "audio",
+        "asset_id": "img-ad55be81c997534c60f599ab",
+        "duration_ms": 24000,
+        "word_timestamps": [
+          {
+            "word": "photosynthèse",
+            "start_ms": 0,
+            "end_ms": 280
+          },
+          {
+            "word": "La",
+            "start_ms": 300,
+            "end_ms": 580
+          },
+          {
+            "word": "photosynthèse",
+            "start_ms": 600,
+            "end_ms": 880
+          },
+          {
+            "word": "est",
+            "start_ms": 900,
+            "end_ms": 1180
+          },
+          {
+            "word": "le",
+            "start_ms": 1200,
+            "end_ms": 1480
+          },
+          {
+            "word": "processus",
+            "start_ms": 1500,
+            "end_ms": 1780
+          },
+          {
+            "word": "par",
+            "start_ms": 1800,
+            "end_ms": 2080
+          },
+          {
+            "word": "lequel",
+            "start_ms": 2100,
+            "end_ms": 2380
+          },
+          {
+            "word": "les",
+            "start_ms": 2400,
+            "end_ms": 2680
+          },
+          {
+            "word": "plantes",
+            "start_ms": 2700,
+            "end_ms": 2980
+          },
+          {
+            "word": "vertes",
+            "start_ms": 3000,
+            "end_ms": 3280
+          },
+          {
+            "word": "transforment",
+            "start_ms": 3300,
+            "end_ms": 3580
+          },
+          {
+            "word": "l'énergie",
+            "start_ms": 3600,
+            "end_ms": 3880
+          },
+          {
+            "word": "lumineuse",
+            "start_ms": 3900,
+            "end_ms": 4180
+          },
+          {
+            "word": "en",
+            "start_ms": 4200,
+            "end_ms": 4480
+          },
+          {
+            "word": "énergie",
+            "start_ms": 4500,
+            "end_ms": 4780
+          },
+          {
+            "word": "chimique.",
+            "start_ms": 4800,
+            "end_ms": 5080
+          },
+          {
+            "word": "Elle",
+            "start_ms": 5100,
+            "end_ms": 5380
+          },
+          {
+            "word": "se",
+            "start_ms": 5400,
+            "end_ms": 5680
+          },
+          {
+            "word": "déroule",
+            "start_ms": 5700,
+            "end_ms": 5980
+          },
+          {
+            "word": "dans",
+            "start_ms": 6000,
+            "end_ms": 6280
+          },
+          {
+            "word": "les",
+            "start_ms": 6300,
+            "end_ms": 6580
+          },
+          {
+            "word": "chloroplastes.",
+            "start_ms": 6600,
+            "end_ms": 6880
+          },
+          {
+            "word": "Les",
+            "start_ms": 6900,
+            "end_ms": 7180
+          },
+          {
+            "word": "réactifs",
+            "start_ms": 7200,
+            "end_ms": 7480
+          },
+          {
+            "word": "de",
+            "start_ms": 7500,
+            "end_ms": 7780
+          },
+          {
+            "word": "la",
+            "start_ms": 7800,
+            "end_ms": 8080
+          },
+          {
+            "word": "photosynthèse",
+            "start_ms": 8100,
+            "end_ms": 8380
+          },
+          {
+            "word": "sont",
+            "start_ms": 8400,
+            "end_ms": 8680
+          },
+          {
+            "word": "le",
+            "start_ms": 8700,
+            "end_ms": 8980
+          },
+          {
+            "word": "dioxyde",
+            "start_ms": 9000,
+            "end_ms": 9280
+          },
+          {
+            "word": "de",
+            "start_ms": 9300,
+            "end_ms": 9580
+          },
+          {
+            "word": "carbone",
+            "start_ms": 9600,
+            "end_ms": 9880
+          },
+          {
+            "word": "et",
+            "start_ms": 9900,
+            "end_ms": 10180
+          },
+          {
+            "word": "l'eau.",
+            "start_ms": 10200,
+            "end_ms": 10480
+          },
+          {
+            "word": "Les",
+            "start_ms": 10500,
+            "end_ms": 10780
+          },
+          {
+            "word": "produits",
+            "start_ms": 10800,
+            "end_ms": 11080
+          },
+          {
+            "word": "sont",
+            "start_ms": 11100,
+            "end_ms": 11380
+          },
+          {
+            "word": "le",
+            "start_ms": 11400,
+            "end_ms": 11680
+          },
+          {
+            "word": "glucose",
+            "start_ms": 11700,
+            "end_ms": 11980
+          },
+          {
+            "word": "et",
+            "start_ms": 12000,
+            "end_ms": 12280
+          },
+          {
+            "word": "le",
+            "start_ms": 12300,
+            "end_ms": 12580
+          },
+          {
+            "word": "dioxygène.",
+            "start_ms": 12600,
+            "end_ms": 12880
+          },
+          {
+            "word": "•",
+            "start_ms": 12900,
+            "end_ms": 13180
+          },
+          {
+            "word": "La",
+            "start_ms": 13200,
+            "end_ms": 13480
+          },
+          {
+            "word": "photosynthèse",
+            "start_ms": 13500,
+            "end_ms": 13780
+          },
+          {
+            "word": "est",
+            "start_ms": 13800,
+            "end_ms": 14080
+          },
+          {
+            "word": "le",
+            "start_ms": 14100,
+            "end_ms": 14380
+          },
+          {
+            "word": "processus",
+            "start_ms": 14400,
+            "end_ms": 14680
+          },
+          {
+            "word": "par",
+            "start_ms": 14700,
+            "end_ms": 14980
+          },
+          {
+            "word": "lequel",
+            "start_ms": 15000,
+            "end_ms": 15280
+          },
+          {
+            "word": "les",
+            "start_ms": 15300,
+            "end_ms": 15580
+          },
+          {
+            "word": "plantes",
+            "start_ms": 15600,
+            "end_ms": 15880
+          },
+          {
+            "word": "vertes",
+            "start_ms": 15900,
+            "end_ms": 16180
+          },
+          {
+            "word": "transforment",
+            "start_ms": 16200,
+            "end_ms": 16480
+          },
+          {
+            "word": "l'énergie",
+            "start_ms": 16500,
+            "end_ms": 16780
+          },
+          {
+            "word": "lumineuse",
+            "start_ms": 16800,
+            "end_ms": 17080
+          },
+          {
+            "word": "en",
+            "start_ms": 17100,
+            "end_ms": 17380
+          },
+          {
+            "word": "énergie",
+            "start_ms": 17400,
+            "end_ms": 17680
+          },
+          {
+            "word": "chimique.",
+            "start_ms": 17700,
+            "end_ms": 17980
+          },
+          {
+            "word": "•",
+            "start_ms": 18000,
+            "end_ms": 18280
+          },
+          {
+            "word": "Elle",
+            "start_ms": 18300,
+            "end_ms": 18580
+          },
+          {
+            "word": "se",
+            "start_ms": 18600,
+            "end_ms": 18880
+          },
+          {
+            "word": "déroule",
+            "start_ms": 18900,
+            "end_ms": 19180
+          },
+          {
+            "word": "dans",
+            "start_ms": 19200,
+            "end_ms": 19480
+          },
+          {
+            "word": "les",
+            "start_ms": 19500,
+            "end_ms": 19780
+          },
+          {
+            "word": "chloroplastes.",
+            "start_ms": 19800,
+            "end_ms": 20080
+          },
+          {
+            "word": "•",
+            "start_ms": 20100,
+            "end_ms": 20380
+          },
+          {
+            "word": "Les",
+            "start_ms": 20400,
+            "end_ms": 20680
+          },
+          {
+            "word": "réactifs",
+            "start_ms": 20700,
+            "end_ms": 20980
+          },
+          {
+            "word": "de",
+            "start_ms": 21000,
+            "end_ms": 21280
+          },
+          {
+            "word": "la",
+            "start_ms": 21300,
+            "end_ms": 21580
+          },
+          {
+            "word": "photosynthèse",
+            "start_ms": 21600,
+            "end_ms": 21880
+          },
+          {
+            "word": "sont",
+            "start_ms": 21900,
+            "end_ms": 22180
+          },
+          {
+            "word": "le",
+            "start_ms": 22200,
+            "end_ms": 22480
+          },
+          {
+            "word": "dioxyde",
+            "start_ms": 22500,
+            "end_ms": 22780
+          },
+          {
+            "word": "de",
+            "start_ms": 22800,
+            "end_ms": 23080
+          },
+          {
+            "word": "carbone",
+            "start_ms": 23100,
+            "end_ms": 23380
+          },
+          {
+            "word": "et",
+            "start_ms": 23400,
+            "end_ms": 23680
+          },
+          {
+            "word": "l'eau.",
+            "start_ms": 23700,
+            "end_ms": 23980
+          }
+        ],
+        "speed": 1.0,
+        "language": "fr"
+      },
+      {
+        "type": "heading",
+        "text": "photosynthèse",
+        "text_code": null,
+        "level": 2
+      },
+      {
+        "type": "text",
+        "text": "La photosynthèse est le processus par lequel les plantes vertes transforment l'énergie lumineuse en énergie chimique."
+      },
+      {
+        "type": "text",
+        "text": "Elle se déroule dans les chloroplastes."
+      },
+      {
+        "type": "text",
+        "text": "Les réactifs de la photosynthèse sont le dioxyde de carbone et l'eau."
+      },
+      {
+        "type": "text",
+        "text": "Les produits sont le glucose et le dioxygène."
+      },
+      {
+        "type": "heading",
+        "text": null,
+        "text_code": "key_points",
+        "level": 3
+      },
+      {
+        "type": "bullet_list",
+        "items": [
+          "La photosynthèse est le processus par lequel les plantes vertes transforment l'énergie lumineuse en énergie chimique.",
+          "Elle se déroule dans les chloroplastes.",
+          "Les réactifs de la photosynthèse sont le dioxyde de carbone et l'eau."
+        ]
+      }
+    ],
+    "meta": {
+      "language": "fr",
+      "grounding": "context_provided",
+      "sources": [
+        {
+          "doc_id": "photosynthese",
+          "chunk_id": "demo-bio-101-c0",
+          "page": 1
+        },
+        {
+          "doc_id": "photosynthese",
+          "chunk_id": "demo-bio-101-c2",
+          "page": 2
+        }
+      ],
+      "verification": {
+        "checks_run": [
+          "structure",
+          "citations"
+        ],
+        "passed": true,
+        "issues": [],
+        "notes": []
+      },
+      "simulated": true,
+      "simulated_services": [
+        "genai",
+        "rag"
+      ],
+      "fallback_used": false,
+      "warnings": [],
+      "prompt_version": "mock-0.1",
+      "model_id": "mock-template"
+    }
+  },
+  "conversation_id": "ac2158cd16364d15ae3e0c95d4572954"
+}

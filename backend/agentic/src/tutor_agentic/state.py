@@ -10,7 +10,6 @@ import operator
 from typing import Annotated, Literal, TypedDict
 
 from pydantic import BaseModel, Field
-from tuteur.adaptive.models import RemediationDecision
 
 from .history import HistorySnapshot
 from .integrations.contracts import (
@@ -18,6 +17,7 @@ from .integrations.contracts import (
     RemediationInput,
     RetrievedChunk,
 )
+from .profiles.models import AgeGroup, CognitiveNeed, HearingNeed, SchoolLevel, VisionNeed
 from .routing.intents import IntentDecision
 from .schemas.common import ActivityType, Difficulty, Workflow
 from .schemas.content import EducationalContent, GenerationTask, QuizItem
@@ -44,6 +44,9 @@ class WorkflowPlan(BaseModel):
     retrieval_query: str
     needs_retrieval: bool = True
     needs_recommendation: bool = False
+    # False when the learner opted out of a recommendation card while the RL decision still has
+    # to run (a remediation is written with the strategy it selects).
+    show_recommendation: bool = True
     n_items: int | None = Field(None, ge=1, le=20)
     difficulty: Difficulty | None = None
 
@@ -55,6 +58,10 @@ class IssuedQuestion(BaseModel):
     owner_ref: str
     course_id: str
     topic: str
+    # Set only on the retry question of an RL-chosen remediation: answering it is the single
+    # observed recovery attempt that becomes the reward of that recommendation.
+    recovery_for_recommendation_id: str | None = None
+    recovery_strategy_id: str | None = None
 
 
 class GenerationOutcome(BaseModel):
@@ -80,6 +87,13 @@ class RecommendationOutcome(BaseModel):
     topic: str
     rationale: str | None = None
     policy_version: str | None = None
+    proposed_strategy_id: str
+    delivered_strategy_id: str
+    policy_type: str
+    policy_provenance: str
+    fallback_reason: str | None = None
+    state_hash: str
+    action_scores: dict[str, float] = Field(default_factory=dict)
 
 
 class TutorState(TypedDict, total=False):
@@ -98,7 +112,14 @@ class TutorState(TypedDict, total=False):
     history: HistorySnapshot
     evidence_count: int  # wrong answers on this competence, including the current one
     remediation_input: RemediationInput
-    remediation_decision: RemediationDecision | None
+
+    # --- server-side student profile (loaded before graph, never from client) ---
+    school_level: SchoolLevel | None      # feeds prompt tone + difficulty baseline
+    age_group: AgeGroup | None            # drawing style of generated illustrations
+    cognitive_need: CognitiveNeed | None  # prompt instructions + layout (needs.v1.yaml)
+    vision_need: VisionNeed | None        # prompt instructions + layout
+    hearing_need: HearingNeed | None      # prompt instructions
+    student_language: str | None          # preferred language from profile (e.g. "ar", "fr")
 
     # --- decisions and intermediate results ---
     intent: IntentDecision
@@ -115,6 +136,10 @@ class TutorState(TypedDict, total=False):
     # --- output ---
     image_blocks: list[UIBlock]
     ui_blocks: list[UIBlock]
+    audio_block: UIBlock | None          # AudioBlock if TTS was run, else None
+    visual_block: UIBlock | None         # ImageBlock of a visual summary (diffusion)
+    lesson_block: UIBlock | None         # VideoLessonBlock: illustrated, narrated scenes
+    video_block: UIBlock | None          # VideoBlock if video was generated, else None
     fallback_used: bool
     ui: UISpec
     status: ResponseStatus

@@ -134,3 +134,17 @@ class TestRequests:
     def test_color_adaptation_needs_declared_deficiency(self):
         with pytest.raises(ValidationError):
             ColorAdaptationRequest(image_ref="img-1", deficiency=ColorVisionDeficiency.NONE)
+
+
+def test_experience_request_accepts_the_read_aloud_preferences_the_ui_sends():
+    # The preference panel sends the audio settings with every request; refusing them made every
+    # student message fail with a 422.
+    request = ExperienceRequest(
+        message="x",
+        course_id="c",
+        preferences={"audio_enabled": True, "audio_speed": 1.5, "karaoke_mode": True},
+    )
+    assert request.preferences.audio_enabled and request.preferences.karaoke_mode
+    assert request.preferences.audio_speed == 1.5
+    with pytest.raises(ValidationError):
+        AccessibilityPreferences(audio_speed=5)

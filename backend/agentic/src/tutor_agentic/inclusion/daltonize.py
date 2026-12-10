@@ -8,6 +8,7 @@ simulation matrix row sums to 1. This is a lightweight heuristic, not a medical 
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 
 import numpy as np
@@ -77,3 +78,15 @@ def adapt_image(source: Path, target: Path, deficiency: ColorVisionDeficiency) -
         target, format="PNG"
     )
     return target
+
+
+def adapt_png(png: bytes, deficiency: ColorVisionDeficiency) -> bytes:
+    """Colour-adapts a generated picture (PNG bytes in, PNG bytes out); unchanged when no deficiency."""
+    if deficiency is ColorVisionDeficiency.NONE:
+        return png
+    with Image.open(io.BytesIO(png)) as image:
+        rgb = np.asarray(image.convert("RGB"), dtype=np.float64) / 255.0
+    adapted = (np.clip(adapt_pixels(rgb, deficiency), 0, 1) * 255).round().astype(np.uint8)
+    buffer = io.BytesIO()
+    Image.fromarray(adapted, "RGB").save(buffer, format="PNG")
+    return buffer.getvalue()

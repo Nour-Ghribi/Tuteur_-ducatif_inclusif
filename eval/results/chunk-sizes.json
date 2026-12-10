@@ -1,0 +1,223 @@
+{
+  "date": "2026-12-08T19:56:04",
+  "courses": [
+    "Introduction-ServicesWeb.pdf",
+    "IntroductionXML.pdf",
+    "Projet_Tuteur_Inclusif_Style_LaTeX.pdf",
+    "SOA.pdf",
+    "SOAP.pdf",
+    "WSDL.pdf",
+    "photosynthese.md"
+  ],
+  "questions": {
+    "reference": 53,
+    "paraphrases": 20
+  },
+  "k": 5,
+  "rows": [
+    {
+      "chunk_size": 300,
+      "chunk_overlap": 56,
+      "chunks": 384,
+      "mean_chunk_chars": 223,
+      "reference.dense": {
+        "hit@1": 0.5094339622641509,
+        "hit@3": 0.8490566037735849,
+        "hit@5": 0.8490566037735849,
+        "mrr": 0.6666666666666666,
+        "source@1": 0.9811320754716981
+      },
+      "paraphrases.dense": {
+        "hit@1": 0.3,
+        "hit@3": 0.35,
+        "hit@5": 0.5,
+        "mrr": 0.36,
+        "source@1": 0.8
+      },
+      "reference.hybride": {
+        "hit@1": 0.5471698113207547,
+        "hit@3": 0.7735849056603774,
+        "hit@5": 0.8867924528301887,
+        "mrr": 0.6858490566037736,
+        "source@1": 0.9622641509433962
+      },
+      "paraphrases.hybride": {
+        "hit@1": 0.15,
+        "hit@3": 0.4,
+        "hit@5": 0.5,
+        "mrr": 0.275,
+        "source@1": 0.75
+      }
+    },
+    {
+      "chunk_size": 400,
+      "chunk_overlap": 75,
+      "chunks": 280,
+      "mean_chunk_chars": 296,
+      "reference.dense": {
+        "hit@1": 0.5849056603773585,
+        "hit@3": 0.8113207547169812,
+        "hit@5": 0.8490566037735849,
+        "mrr": 0.7066037735849057,
+        "source@1": 0.9811320754716981
+      },
+      "paraphrases.dense": {
+        "hit@1": 0.3,
+        "hit@3": 0.4,
+        "hit@5": 0.5,
+        "mrr": 0.3725,
+        "source@1": 0.85
+      },
+      "reference.hybride": {
+        "hit@1": 0.6415094339622641,
+        "hit@3": 0.8113207547169812,
+        "hit@5": 0.8679245283018868,
+        "mrr": 0.7311320754716981,
+        "source@1": 0.9811320754716981
+      },
+      "paraphrases.hybride": {
+        "hit@1": 0.25,
+        "hit@3": 0.4,
+        "hit@5": 0.6,
+        "mrr": 0.3616666666666667,
+        "source@1": 0.8
+      }
+    },
+    {
+      "chunk_size": 600,
+      "chunk_overlap": 112,
+      "chunks": 193,
+      "mean_chunk_chars": 410,
+      "reference.dense": {
+        "hit@1": 0.6226415094339622,
+        "hit@3": 0.8490566037735849,
+        "hit@5": 0.8867924528301887,
+        "mrr": 0.7295597484276729,
+        "source@1": 0.9811320754716981
+      },
+      "paraphrases.dense": {
+        "hit@1": 0.35,
+        "hit@3": 0.5,
+        "hit@5": 0.55,
+        "mrr": 0.42666666666666664,
+        "source@1": 0.85
+      },
+      "reference.hybride": {
+        "hit@1": 0.6415094339622641,
+        "hit@3": 0.9245283018867925,
+        "hit@5": 0.9433962264150944,
+        "mrr": 0.7710691823899372,
+        "source@1": 0.9811320754716981
+      },
+      "paraphrases.hybride": {
+        "hit@1": 0.4,
+        "hit@3": 0.55,
+        "hit@5": 0.7,
+        "mrr": 0.49333333333333335,
+        "source@1": 0.85
+      }
+    },
+    {
+      "chunk_size": 800,
+      "chunk_overlap": 150,
+      "chunks": 166,
+      "mean_chunk_chars": 470,
+      "reference.dense": {
+        "hit@1": 0.5849056603773585,
+        "hit@3": 0.8867924528301887,
+        "hit@5": 0.9245283018867925,
+        "mrr": 0.7358490566037735,
+        "source@1": 0.9811320754716981
+      },
+      "paraphrases.dense": {
+        "hit@1": 0.4,
+        "hit@3": 0.6,
+        "hit@5": 0.6,
+        "mrr": 0.475,
+        "source@1": 0.8
+      },
+      "reference.hybride": {
+        "hit@1": 0.660377358490566,
+        "hit@3": 0.9245283018867925,
+        "hit@5": 0.9622641509433962,
+        "mrr": 0.7946540880503145,
+        "source@1": 0.9811320754716981
+      },
+      "paraphrases.hybride": {
+        "hit@1": 0.45,
+        "hit@3": 0.65,
+        "hit@5": 0.75,
+        "mrr": 0.5583333333333333,
+        "source@1": 0.85
+      }
+    },
+    {
+      "chunk_size": 1000,
+      "chunk_overlap": 188,
+      "chunks": 149,
+      "mean_chunk_chars": 514,
+      "reference.dense": {
+        "hit@1": 0.6037735849056604,
+        "hit@3": 0.8867924528301887,
+        "hit@5": 0.9245283018867925,
+        "mrr": 0.7389937106918238,
+        "source@1": 0.9622641509433962
+      },
+      "paraphrases.dense": {
+        "hit@1": 0.3,
+        "hit@3": 0.4,
+        "hit@5": 0.6,
+        "mrr": 0.38666666666666666,
+        "source@1": 0.75
+      },
+      "reference.hybride": {
+        "hit@1": 0.7169811320754716,
+        "hit@3": 0.9245283018867925,
+        "hit@5": 0.9622641509433962,
+        "mrr": 0.8207547169811321,
+        "source@1": 0.9433962264150944
+      },
+      "paraphrases.hybride": {
+        "hit@1": 0.35,
+        "hit@3": 0.75,
+        "hit@5": 0.85,
+        "mrr": 0.5616666666666666,
+        "source@1": 0.85
+      }
+    },
+    {
+      "chunk_size": 1200,
+      "chunk_overlap": 225,
+      "chunks": 140,
+      "mean_chunk_chars": 540,
+      "reference.dense": {
+        "hit@1": 0.6037735849056604,
+        "hit@3": 0.8867924528301887,
+        "hit@5": 0.9433962264150944,
+        "mrr": 0.7468553459119497,
+        "source@1": 0.9622641509433962
+      },
+      "paraphrases.dense": {
+        "hit@1": 0.4,
+        "hit@3": 0.5,
+        "hit@5": 0.7,
+        "mrr": 0.47583333333333333,
+        "source@1": 0.75
+      },
+      "reference.hybride": {
+        "hit@1": 0.7169811320754716,
+        "hit@3": 0.9056603773584906,
+        "hit@5": 0.9622641509433962,
+        "mrr": 0.8182389937106919,
+        "source@1": 0.9811320754716981
+      },
+      "paraphrases.hybride": {
+        "hit@1": 0.6,
+        "hit@3": 0.75,
+        "hit@5": 0.85,
+        "mrr": 0.695,
+        "source@1": 0.9
+      }
+    }
+  ]
+}

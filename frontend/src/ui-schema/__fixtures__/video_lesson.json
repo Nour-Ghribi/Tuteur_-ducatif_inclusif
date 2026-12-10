@@ -1,0 +1,325 @@
+{
+  "request_id": "f30084f45aba4b4cb693f10bff79dc28",
+  "workflow": "experience",
+  "intent": "video_lesson",
+  "status": "ok",
+  "ui": {
+    "schema_version": "1.0",
+    "blocks": [
+      {
+        "type": "video_lesson",
+        "title": "photosynthèse",
+        "scenes": [
+          {
+            "heading": "Notion 1",
+            "narration": "La photosynthèse est le processus par lequel les plantes vertes transforment l'énergie lumineuse en énergie chimique.",
+            "image_asset_id": "img-d3813715f04cdd478f44a49a",
+            "alt_text": "[simulated] photosynthèse 1",
+            "audio_asset_id": "img-c46665a303812da74ded0ff1",
+            "duration_ms": 4800,
+            "word_timestamps": [
+              {
+                "word": "La",
+                "start_ms": 0,
+                "end_ms": 280
+              },
+              {
+                "word": "photosynthèse",
+                "start_ms": 300,
+                "end_ms": 580
+              },
+              {
+                "word": "est",
+                "start_ms": 600,
+                "end_ms": 880
+              },
+              {
+                "word": "le",
+                "start_ms": 900,
+                "end_ms": 1180
+              },
+              {
+                "word": "processus",
+                "start_ms": 1200,
+                "end_ms": 1480
+              },
+              {
+                "word": "par",
+                "start_ms": 1500,
+                "end_ms": 1780
+              },
+              {
+                "word": "lequel",
+                "start_ms": 1800,
+                "end_ms": 2080
+              },
+              {
+                "word": "les",
+                "start_ms": 2100,
+                "end_ms": 2380
+              },
+              {
+                "word": "plantes",
+                "start_ms": 2400,
+                "end_ms": 2680
+              },
+              {
+                "word": "vertes",
+                "start_ms": 2700,
+                "end_ms": 2980
+              },
+              {
+                "word": "transforment",
+                "start_ms": 3000,
+                "end_ms": 3280
+              },
+              {
+                "word": "l'énergie",
+                "start_ms": 3300,
+                "end_ms": 3580
+              },
+              {
+                "word": "lumineuse",
+                "start_ms": 3600,
+                "end_ms": 3880
+              },
+              {
+                "word": "en",
+                "start_ms": 3900,
+                "end_ms": 4180
+              },
+              {
+                "word": "énergie",
+                "start_ms": 4200,
+                "end_ms": 4480
+              },
+              {
+                "word": "chimique.",
+                "start_ms": 4500,
+                "end_ms": 4780
+              }
+            ]
+          },
+          {
+            "heading": "Notion 2",
+            "narration": "Elle se déroule dans les chloroplastes.",
+            "image_asset_id": "img-d3813715f04cdd478f44a49a",
+            "alt_text": "[simulated] photosynthèse 2",
+            "audio_asset_id": "img-c46665a303812da74ded0ff1",
+            "duration_ms": 1800,
+            "word_timestamps": [
+              {
+                "word": "Elle",
+                "start_ms": 0,
+                "end_ms": 280
+              },
+              {
+                "word": "se",
+                "start_ms": 300,
+                "end_ms": 580
+              },
+              {
+                "word": "déroule",
+                "start_ms": 600,
+                "end_ms": 880
+              },
+              {
+                "word": "dans",
+                "start_ms": 900,
+                "end_ms": 1180
+              },
+              {
+                "word": "les",
+                "start_ms": 1200,
+                "end_ms": 1480
+              },
+              {
+                "word": "chloroplastes.",
+                "start_ms": 1500,
+                "end_ms": 1780
+              }
+            ]
+          },
+          {
+            "heading": "Notion 3",
+            "narration": "Les réactifs de la photosynthèse sont le dioxyde de carbone et l'eau.",
+            "image_asset_id": "img-d3813715f04cdd478f44a49a",
+            "alt_text": "[simulated] photosynthèse 3",
+            "audio_asset_id": "img-c46665a303812da74ded0ff1",
+            "duration_ms": 3600,
+            "word_timestamps": [
+              {
+                "word": "Les",
+                "start_ms": 0,
+                "end_ms": 280
+              },
+              {
+                "word": "réactifs",
+                "start_ms": 300,
+                "end_ms": 580
+              },
+              {
+                "word": "de",
+                "start_ms": 600,
+                "end_ms": 880
+              },
+              {
+                "word": "la",
+                "start_ms": 900,
+                "end_ms": 1180
+              },
+              {
+                "word": "photosynthèse",
+                "start_ms": 1200,
+                "end_ms": 1480
+              },
+              {
+                "word": "sont",
+                "start_ms": 1500,
+                "end_ms": 1780
+              },
+              {
+                "word": "le",
+                "start_ms": 1800,
+                "end_ms": 2080
+              },
+              {
+                "word": "dioxyde",
+                "start_ms": 2100,
+                "end_ms": 2380
+              },
+              {
+                "word": "de",
+                "start_ms": 2400,
+                "end_ms": 2680
+              },
+              {
+                "word": "carbone",
+                "start_ms": 2700,
+                "end_ms": 2980
+              },
+              {
+                "word": "et",
+                "start_ms": 3000,
+                "end_ms": 3280
+              },
+              {
+                "word": "l'eau.",
+                "start_ms": 3300,
+                "end_ms": 3580
+              }
+            ]
+          },
+          {
+            "heading": "Notion 4",
+            "narration": "Les produits sont le glucose et le dioxygène.",
+            "image_asset_id": "img-d3813715f04cdd478f44a49a",
+            "alt_text": "[simulated] photosynthèse 4",
+            "audio_asset_id": "img-c46665a303812da74ded0ff1",
+            "duration_ms": 2400,
+            "word_timestamps": [
+              {
+                "word": "Les",
+                "start_ms": 0,
+                "end_ms": 280
+              },
+              {
+                "word": "produits",
+                "start_ms": 300,
+                "end_ms": 580
+              },
+              {
+                "word": "sont",
+                "start_ms": 600,
+                "end_ms": 880
+              },
+              {
+                "word": "le",
+                "start_ms": 900,
+                "end_ms": 1180
+              },
+              {
+                "word": "glucose",
+                "start_ms": 1200,
+                "end_ms": 1480
+              },
+              {
+                "word": "et",
+                "start_ms": 1500,
+                "end_ms": 1780
+              },
+              {
+                "word": "le",
+                "start_ms": 1800,
+                "end_ms": 2080
+              },
+              {
+                "word": "dioxygène.",
+                "start_ms": 2100,
+                "end_ms": 2380
+              }
+            ]
+          }
+        ],
+        "language": "fr",
+        "credit": "Illustrations : IA, à vérifier avec ton cours"
+      },
+      {
+        "type": "steps",
+        "title": "photosynthèse",
+        "steps": [
+          {
+            "title": "Notion 1",
+            "detail": "La photosynthèse est le processus par lequel les plantes vertes transforment l'énergie lumineuse en énergie chimique."
+          },
+          {
+            "title": "Notion 2",
+            "detail": "Elle se déroule dans les chloroplastes."
+          },
+          {
+            "title": "Notion 3",
+            "detail": "Les réactifs de la photosynthèse sont le dioxyde de carbone et l'eau."
+          },
+          {
+            "title": "Notion 4",
+            "detail": "Les produits sont le glucose et le dioxygène."
+          }
+        ]
+      }
+    ],
+    "meta": {
+      "language": "fr",
+      "grounding": "context_provided",
+      "sources": [
+        {
+          "doc_id": "photosynthese",
+          "chunk_id": "demo-bio-101-c0",
+          "page": 1
+        },
+        {
+          "doc_id": "photosynthese",
+          "chunk_id": "demo-bio-101-c2",
+          "page": 2
+        }
+      ],
+      "verification": {
+        "checks_run": [
+          "structure"
+        ],
+        "passed": true,
+        "issues": [],
+        "notes": []
+      },
+      "simulated": true,
+      "simulated_services": [
+        "genai",
+        "rag"
+      ],
+      "fallback_used": false,
+      "warnings": [],
+      "prompt_version": "mock-0.1",
+      "model_id": "mock-template"
+    }
+  },
+  "conversation_id": "9935db1eb45c4a33b2c48e54fd0aecfe"
+}

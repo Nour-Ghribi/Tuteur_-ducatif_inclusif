@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
+import tempfile
 from datetime import date
 from pathlib import Path
 
@@ -43,6 +44,50 @@ TEACHER = Principal(
     class_ids=frozenset({"class-demo-a"}),
     auth_mode="dev_stub",
 )
+
+
+class FixtureIllustrator:
+    """Stands in for the diffusion service: a plain PNG, no GPU."""
+
+    async def illustrate(self, prompt: str, *, seed: int | None = None, audience: str = "teen"):
+        import io
+
+        from PIL import Image
+
+        from tutor_agentic.integrations.diffusion import Illustration
+
+        buffer = io.BytesIO()
+        Image.new("RGB", (64, 64), (40, 140, 80)).save(buffer, format="PNG")
+        return Illustration(png=buffer.getvalue(), model="fixture", seed=seed or 0, steps=1, elapsed_ms=1)
+
+
+class FixtureSpeech:
+    """Stands in for the speech service: silent bytes, one word every 300 ms."""
+
+    def synthesize(self, text, speed=None, karaoke=False, language=None):
+        from tutor_agentic.audio import TTSResult, WordTimestamp
+
+        words = text.split()[:400]
+        return TTSResult(
+            audio_bytes=b"ID3fixture",
+            duration_ms=300 * len(words),
+            word_timestamps=[WordTimestamp(w, 300 * i, 300 * i + 280) for i, w in enumerate(words)]
+            if karaoke
+            else [],
+            mime_type="audio/mpeg",
+        )
+
+
+def media_service(images_dir: Path) -> TutorService:
+    from tutor_agentic.assets import AssetRegistry
+
+    settings = Settings(_env_file=None, environment="test", images_dir=images_dir)
+    adapters = TutorService.from_settings(settings, Telemetry(NoopSink()))._adapters
+    adapters.assets = adapters.assets or AssetRegistry()
+    adapters.image_generator = FixtureIllustrator()
+    return TutorService(
+        settings=settings, adapters=adapters, telemetry=Telemetry(NoopSink()), tts=FixtureSpeech()
+    )
 
 
 class ImageRetrieval(MockRetrievalAdapter):
@@ -110,6 +155,15 @@ async def build() -> dict[str, object]:
     )
     out["explanation_with_image"] = await with_images.create_experience(STUDENT, ask("Explique"))
 
+    with tempfile.TemporaryDirectory() as media_dir:
+        media = media_service(Path(media_dir))
+        out["video_lesson"] = await media.create_experience(
+            STUDENT, ask("Fais-moi une vidéo", PresentationFormat.VIDEO_LESSON)
+        )
+        out["explanation_with_audio"] = await media.create_experience(
+            STUDENT, ask("Explique", audio_enabled=True, karaoke_mode=True)
+        )
+
     broken = new_service()
     broken._adapters.generation = MockContentGenerationAdapter(
         faults=FaultInjector("unavailable"),
@@ -117,7 +171,39 @@ async def build() -> dict[str, object]:
         telemetry=broken._adapters.generation._telemetry,
     )
     out["fallback"] = await broken.create_experience(STUDENT, ask("Explique"))
+    out["engagement_and_media"] = engagement_and_media(out["progress"])
     return out
+
+
+def engagement_and_media(progress):
+    """Blocks no mock response carries: engagement and badges need the learner ledger with
+    sessions, the video needs the MP4 renderer, and badge_toast is not emitted yet. They are
+    built from the backend's own models (so validated by the same schema) on top of a real
+    progress response, so the frontend still parses and renders every block type."""
+    from tutor_agentic.schemas import ui
+
+    badge = ui.BadgeView(
+        badge_id="curious_explorer", label="Explorateur curieux", icon="compass",
+        tier="bronze", earned_at="2026-12-01",
+    )
+    blocks = [
+        ui.BadgeToastBlock(badges=[badge]),
+        ui.EngagementBlock(
+            axes=[
+                ui.EngagementAxisView(label_code="curiosity", score=0.8, tier="high"),
+                ui.EngagementAxisView(label_code="persistence", score=0.5, tier="medium"),
+                ui.EngagementAxisView(label_code="autonomy", score=0.2, tier="low"),
+            ],
+            sessions_used=4,
+        ),
+        ui.BadgeShelfBlock(badges=[badge]),
+        ui.VideoBlock(
+            asset_id="vid-demo-summary-1", duration_s=42.0, slide_count=5, topic=TOPIC
+        ),
+    ]
+    return progress.model_copy(
+        update={"ui": progress.ui.model_copy(update={"blocks": [*progress.ui.blocks, *blocks]})}
+    )
 
 
 def main(target: Path) -> None:

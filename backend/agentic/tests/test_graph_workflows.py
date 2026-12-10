@@ -230,8 +230,11 @@ class TestAnswerWorkflow:
         assert feedback.is_correct and feedback.score == 1.0
         assert len(generator.requests) == 1  # only the original quiz
 
-    async def test_wrong_answer_gets_remediation_and_recommendation(self, make_service, student):
-        service = make_service()
+    async def test_wrong_answer_gets_remediation_and_recommendation(
+        self, make_service, student, adapter_kwargs
+    ):
+        generator = MockContentGenerationAdapter(**adapter_kwargs)
+        service = make_service(generation=generator)
         question_id = await self._issue_quiz(service, student)
         response = await service.submit_answer(
             student,
@@ -244,6 +247,9 @@ class TestAnswerWorkflow:
         assert not feedback.is_correct
         # Only what was observed; no misconception is claimed (diagnosis arrives in Phase 3).
         assert feedback.observed_errors == ["selected_incorrect_option"]
+        remediation_request = generator.requests[-1]
+        assert remediation_request.remediation.strategy_id == "A1_simplified_explanation"
+        assert response.ui.blocks[-1].strategy_id == "A1_simplified_explanation"
 
     async def test_remedial_question_can_be_answered_next(self, make_service, student):
         service = make_service()
@@ -348,6 +354,11 @@ class TestLearningPath:
                     activity_type="quiz",
                     difficulty="hard",
                     topic="other topic",
+                    proposed_strategy_id="A1_simplified_explanation",
+                    delivered_strategy_id="A1_simplified_explanation",
+                    policy_type="linucb",
+                    policy_provenance="simulation_trained",
+                    state_hash="test-state",
                 )
 
         response = await make_service(recommendation=RogueRL(**adapter_kwargs)).recommend_next(

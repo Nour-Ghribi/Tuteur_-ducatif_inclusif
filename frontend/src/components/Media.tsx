@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useActions } from "../api/ActionsContext";
 import { t, translateCode } from "../i18n";
 import type { BlockOf } from "../ui-schema/schema";
+import { DownloadLink, fileSlug } from "./MediaTools";
 
 function useAssetUrl(assetId: string): { url: string | null; failed: boolean } {
   const actions = useActions();
@@ -41,6 +42,13 @@ export function ImageFigure({ block }: { block: BlockOf<"image"> }) {
         {placeholder ? t("img.no_description") : block.alt_text}
         {block.adapted && <span className="badge"> {t("img.adapted")}</span>}
       </figcaption>
+      {url && (
+        <DownloadLink
+          url={url}
+          filename={`${fileSlug(block.alt_text ?? "", "image")}.png`}
+          label={t("media.download_image")}
+        />
+      )}
       {block.long_description && (
         <details>
           <summary>{t("img.long")}</summary>

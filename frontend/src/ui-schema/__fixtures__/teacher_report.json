@@ -1,5 +1,5 @@
 {
-  "request_id": "d65d0bfe7d874f44a9c124daf9e56546",
+  "request_id": "db66c5f7f56649269927316b67b032fc",
   "workflow": "teacher_report",
   "intent": "teacher_report",
   "status": "ok",
@@ -65,7 +65,7 @@
       }
     ],
     "meta": {
-      "language": null,
+      "language": "fr",
       "grounding": "not_applicable",
       "sources": [],
       "verification": {
@@ -86,5 +86,6 @@
       "prompt_version": "mock-0.1",
       "model_id": "mock-template"
     }
-  }
+  },
+  "conversation_id": null
 }

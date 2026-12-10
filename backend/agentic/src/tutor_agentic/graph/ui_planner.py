@@ -1,8 +1,9 @@
 """Deterministic mapping from validated content to approved UI blocks.
 
 The model never chooses components directly: it produces typed content, and this module decides
-how that content is presented. Phase 4 adds preference-driven shaping (segment length, reduced
-complexity) on top of this baseline mapping.
+how that content is presented. ``presentation_for`` then shapes the page for the needs the student
+declared (step by step, predictable plan, reading aid); segment length and reduced complexity are
+applied upstream (prompt and image steps).
 """
 
 from __future__ import annotations
@@ -21,6 +22,8 @@ from ..schemas.content import (
     RemediationContent,
     ReportSummaryContent,
     StepsContent,
+    VideoLessonContent,
+    VisualSummaryContent,
 )
 from ..state import AnswerEvaluation, RecommendationOutcome
 
@@ -88,6 +91,20 @@ def content_blocks(content: EducationalContent, evidence: str = "single") -> lis
                     for e in content.edges
                 ],
             )
+        ]
+    if isinstance(content, VideoLessonContent):
+        # the transcript: the video's text alternative, and the lesson when media are unavailable
+        return [
+            ui.StepsBlock(
+                title=content.title,
+                steps=[ui.StepView(title=s.heading, detail=s.narration) for s in content.scenes],
+            )
+        ]
+    if isinstance(content, VisualSummaryContent):
+        # the picture (added by generate_visual) shows them too; as text they reach everyone
+        return [
+            ui.HeadingBlock(text=content.title),
+            ui.BulletListBlock(items=[f"{p.label} : {p.detail}" for p in content.key_points]),
         ]
     if isinstance(content, StepsContent):
         return [
@@ -160,14 +177,23 @@ def feedback_block(evaluation: AnswerEvaluation, item: QuizItem) -> ui.QuizFeedb
     )
 
 
-def recommendation_block(rec: RecommendationOutcome) -> ui.RecommendationCardBlock:
+def recommendation_block(
+    rec: RecommendationOutcome, diagnostics: bool = False
+) -> ui.RecommendationCardBlock:
+    """Policy internals (version, scores, fallback reason) leave the server only on request."""
     return ui.RecommendationCardBlock(
         recommendation_id=rec.recommendation_id,
         activity_type=rec.activity_type,
         difficulty=rec.difficulty,
         topic=rec.topic,
         rationale=rec.rationale,
-        source="policy",
+        source="fallback" if rec.policy_type == "rule_based_fallback" else "policy",
+        strategy_id=rec.delivered_strategy_id,
+        policy_version=rec.policy_version if diagnostics else None,
+        policy_type=rec.policy_type,
+        policy_provenance=rec.policy_provenance,
+        fallback_reason=rec.fallback_reason if diagnostics else None,
+        action_scores=rec.action_scores if diagnostics else {},
     )
 
 
@@ -196,18 +222,95 @@ def report_blocks(data: LearningSummariesResponse) -> list[ui.UIBlock]:
     return blocks
 
 
-def progress_blocks(snapshot) -> list[ui.UIBlock]:
-    """Learner progress from the server-side history (no history -> an explicit empty state)."""
+def progress_blocks(snapshot, eng_snapshot=None, badges=None) -> list[ui.UIBlock]:
+    """Learner progress: history metrics + engagement scores + earned badges."""
     if not snapshot.attempts_total:
         return [ui.CalloutBlock(tone="info", message_code="no_progress_yet")]
+
     scores = snapshot.recent_scores
     blocks: list[ui.UIBlock] = [
         ui.MetricGridBlock(
-            metrics=[ui.Metric(label_code="attempts", value=snapshot.attempts_total, unit="count")]
+            metrics=[
+                ui.Metric(
+                    label_code="attempts", value=snapshot.attempts_total, unit="count"
+                )
+            ]
         ),
     ]
+
     if scores:
         blocks.append(
-            ui.ProgressBlock(label_code="recent_success", value=round(sum(scores) / len(scores), 3))
+            ui.ProgressBlock(
+                label_code="recent_success",
+                value=round(sum(scores) / len(scores), 3),
+            )
         )
+
+    # Engagement block (curiosity / persistence / autonomy)
+    if eng_snapshot is not None and eng_snapshot.attempts_used > 0:
+        blocks.append(
+            ui.EngagementBlock(
+                axes=[
+                    ui.EngagementAxisView(
+                        label_code="curiosity",
+                        score=eng_snapshot.curiosity_score,
+                        tier=eng_snapshot.curiosity_tier,
+                    ),
+                    ui.EngagementAxisView(
+                        label_code="persistence",
+                        score=eng_snapshot.persistence_score,
+                        tier=eng_snapshot.persistence_tier,
+                    ),
+                    ui.EngagementAxisView(
+                        label_code="autonomy",
+                        score=eng_snapshot.autonomy_score,
+                        tier=eng_snapshot.autonomy_tier,
+                    ),
+                ],
+                sessions_used=eng_snapshot.sessions_used,
+            )
+        )
+
+    # Badge shelf (most recent 10)
+    if badges:
+        from tuteur.adaptive.engagement.badge_engine import _load_definitions
+        defs = {d.id: d for d in _load_definitions()}
+        badge_views = []
+        for b in badges[:10]:
+            defn = defs.get(b.badge_id)
+            label = defn.label_fr if defn else b.badge_id
+            icon = defn.icon if defn else "star"
+            badge_views.append(
+                ui.BadgeView(
+                    badge_id=b.badge_id,
+                    label=label[:120],
+                    icon=icon[:60],
+                    tier=b.tier,
+                    earned_at=b.earned_at.strftime("%Y-%m-%d"),
+                )
+            )
+        if badge_views:
+            blocks.append(ui.BadgeShelfBlock(badges=badge_views))
+
     return blocks
+
+
+# --- presentation shaped by the learner's declared needs ------------------------------------------
+
+_STEP_BY_STEP = {"adhd", "add"}
+
+
+def presentation_for(needs: list[str]) -> ui.Presentation:
+    """Page layout for the needs the student declared in their profile.
+
+    Attention needs win over autism when both are declared: one step at a time also keeps the
+    order fixed and announced (the frontend shows the list of steps).
+    """
+    declared = set(needs)
+    if declared & _STEP_BY_STEP:
+        layout = "step_by_step"
+    elif "autism" in declared:
+        layout = "predictable"
+    else:
+        layout = "standard"
+    return ui.Presentation(layout=layout, reading_aid="dyslexia" in declared)

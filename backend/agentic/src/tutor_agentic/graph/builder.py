@@ -6,7 +6,11 @@ intake ─┬─ experience ─► plan_experience ─► [retrieve_context] ─
         ├─ answer ─────► evaluate_answer ─► (wrong) retrieve ─► generate (remediation) …
         ├─ learning ───► recommend_activity
         └─ report ─────► load_report_data ─► generate_content (summary) …
-… ─► [recommend_activity] ─► plan_ui ─► finalize        any fatal error ─► recover ─► finalize
+… ─► [recommend_activity] ─► attach_images ─► plan_ui ─┬─ generate_audio ─┐
+                                                        ├─ generate_video ─┤
+                                                        ├─ generate_visual ┤
+                                                        └─ generate_lesson ┴─► finalize
+                               any fatal error ─► recover ─► finalize
 """
 
 from __future__ import annotations
@@ -32,6 +36,10 @@ def build_tutor_graph(deps: GraphDependencies):
     graph.add_node("load_report_data", nodes.load_report_data)
     graph.add_node("attach_images", nodes.attach_images)
     graph.add_node("plan_ui", nodes.plan_ui)
+    graph.add_node("generate_audio", nodes.generate_audio)   # Step 7
+    graph.add_node("generate_video", nodes.generate_video)   # Step 10
+    graph.add_node("generate_visual", nodes.generate_visual)  # visual summary (diffusion)
+    graph.add_node("generate_lesson", nodes.generate_lesson)  # video lesson (diffusion + speech)
     graph.add_node("recover", nodes.recover)
     graph.add_node("finalize", nodes.finalize)
 
@@ -66,10 +74,20 @@ def build_tutor_graph(deps: GraphDependencies):
         ["generate_content", "attach_images", "recover"],
     )
     graph.add_conditional_edges(
-        "recommend_activity", edges.after_recommendation, ["attach_images", "recover"]
+        "recommend_activity",
+        edges.after_recommendation,
+        ["retrieve_context", "generate_content", "attach_images", "recover"],
     )
     graph.add_edge("attach_images", "plan_ui")
-    graph.add_edge("plan_ui", "finalize")
+    # Audio and video run in parallel after plan_ui, then both feed finalize
+    graph.add_edge("plan_ui", "generate_audio")
+    graph.add_edge("plan_ui", "generate_video")
+    graph.add_edge("plan_ui", "generate_visual")
+    graph.add_edge("plan_ui", "generate_lesson")
+    graph.add_edge("generate_audio", "finalize")
+    graph.add_edge("generate_video", "finalize")
+    graph.add_edge("generate_visual", "finalize")
+    graph.add_edge("generate_lesson", "finalize")
     graph.add_edge("recover", "finalize")
     graph.add_edge("finalize", END)
 

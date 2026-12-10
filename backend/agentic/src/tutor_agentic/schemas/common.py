@@ -38,6 +38,7 @@ class Workflow(StrEnum):
     ANSWER = "answer"
     LEARNING_PATH = "learning_path"
     TEACHER_REPORT = "teacher_report"
+    PARENT_REPORT = "parent_report"
     PROGRESS = "progress"
 
 
@@ -49,6 +50,8 @@ class PresentationFormat(StrEnum):
     CONCEPT_MAP = "concept_map"
     STEPS = "steps"
     COMPARISON = "comparison"
+    VISUAL_SUMMARY = "visual_summary"
+    VIDEO_LESSON = "video_lesson"
 
 
 class Difficulty(StrEnum):
@@ -86,6 +89,10 @@ class AccessibilityPreferences(StrictModel):
     high_contrast: bool = False
     color_vision: ColorVisionDeficiency = ColorVisionDeficiency.NONE
     text_scale: float = Field(1.0, ge=1.0, le=2.0)
+    # Read aloud (the graph's audio step reads these; the UI's preference panel sends them).
+    audio_enabled: bool = False
+    audio_speed: float = Field(1.0, ge=0.5, le=2.0)
+    karaoke_mode: bool = False
 
     def declared_needs(self) -> list[str]:
         needs = [
@@ -108,3 +115,27 @@ class SourceRef(ContractModel):
     doc_id: Identifier
     chunk_id: Identifier
     page: int | None = Field(None, ge=1)
+
+
+# ---------------------------------------------------------------------------
+# Re-export profile enums so graph nodes can import from one place
+# ---------------------------------------------------------------------------
+# These are defined in profiles.models to avoid a circular import; we import
+# them here so callers can do: from tutor_agentic.schemas.common import SchoolLevel
+from tutor_agentic.profiles.models import (  # noqa: E402  (import at bottom is intentional)
+    AgeGroup,
+    CognitiveNeed,
+    HearingNeed,
+    MotorNeed,
+    SchoolLevel,
+    VisionNeed,
+)
+
+__all__ = [
+    "AgeGroup",
+    "CognitiveNeed",
+    "HearingNeed",
+    "MotorNeed",
+    "SchoolLevel",
+    "VisionNeed",
+]

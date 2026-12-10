@@ -1,6 +1,7 @@
 """Ligne de commande : tuteur ingest | docs | search | ask | quiz | remediate"""
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -23,15 +24,27 @@ def cmd_ingest(args):
     from tuteur.chunking import chunk_document
     from tuteur.ingestion import load_document
     from tuteur.vectorstore import VectorStore
+    from tuteur.vision import make_describer_from_settings
 
     s = get_settings()
     store = VectorStore(s)
+    describer = make_describer_from_settings(s)
+    if describer:
+        print(f"🔍 VLM image description enabled: {s.vision_model}")
+    else:
+        print("ℹ️  VLM not configured — images will be indexed without descriptions (set VISION_MODEL to enable)")
+
     for path in args.paths:
-        doc = load_document(Path(path), images_dir=s.images_dir)
+        doc = load_document(Path(path), images_dir=s.images_dir, describer=describer)
         chunks = chunk_document(doc, s.chunk_size, s.chunk_overlap)
         store.add(chunks)
         n_img = sum(len(p.images) for p in doc.pages)
-        print(f"✓ {doc.source} (doc_id={doc.doc_id}) : {len(doc.pages)} pages, {len(chunks)} chunks, {n_img} images")
+        n_img_chunks = sum(1 for c in chunks if c.metadata.get("type") == "image_caption")
+        print(
+            f"✓ {doc.source} (doc_id={doc.doc_id}) : "
+            f"{len(doc.pages)} pages, {len(chunks)} chunks "
+            f"({n_img_chunks} image captions), {n_img} images"
+        )
 
 
 def cmd_docs(args):
@@ -90,6 +103,37 @@ def cmd_eval(args):
 
     if args.compare:
         print(compare(*args.compare))
+        return
+    if args.reranker:
+        from tuteur.evaluation import EVAL_DIR, format_variants_experiment, search_variants_experiment
+
+        report = search_variants_experiment(args.reranker)
+        out = EVAL_DIR / "results" / "rerank.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(format_variants_experiment(report))
+        print(f"\n✓ Résultats détaillés : {out}")
+        return
+    if args.reformulation:
+        from tuteur.evaluation import EVAL_DIR, format_rewrite_experiment, rewrite_experiment
+
+        report = rewrite_experiment()
+        out = EVAL_DIR / "results" / "rewrite.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(format_rewrite_experiment(report))
+        print(f"\n✓ Résultats détaillés (avec chaque reformulation) : {out}")
+        return
+    if args.decoupage:
+        from tuteur.evaluation import EVAL_DIR, chunk_size_experiment, format_chunk_experiment
+
+        courses = [Path(c) for c in args.cours] if args.cours else sorted(Path("data/raw").glob("*.*"))
+        report = chunk_size_experiment(courses, tuple(args.decoupage))
+        out = EVAL_DIR / "results" / "chunk-sizes.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(format_chunk_experiment(report))
+        print(f"\n✓ Résultats détaillés : {out}")
         return
     metrics = DEFAULT_METRICS + (("llm_context_precision_with_reference",) if args.complet else ())
     report = run(label=args.label, prompt_version=args.prompts, judge_mode=args.juge, metrics=metrics,
@@ -152,6 +196,13 @@ def main(argv=None):
     sp.add_argument("--complet", action="store_true",
                     help="avec --juge ragas : ajoute context precision (≈5 appels juge par question)")
     sp.add_argument("--compare", nargs=2, metavar=("A.json", "B.json"), help="comparer deux résultats")
+    sp.add_argument("--decoupage", nargs="+", type=int, metavar="TAILLE",
+                    help="comparer des tailles de passages sur la recherche seule, ex. 400 800 1200 (sans LLM)")
+    sp.add_argument("--reranker", metavar="MODELE",
+                    help="comparer recherche de base / + reformulation / + reranker / les deux (sans LLM)")
+    sp.add_argument("--reformulation", action="store_true",
+                    help="comparer la recherche avec et sans reformulation de la question (1 appel LLM par question)")
+    sp.add_argument("--cours", nargs="+", metavar="FICHIER", help="avec --decoupage : cours à indexer (défaut : data/raw/)")
     sp.set_defaults(func=cmd_eval)
 
     args = p.parse_args(argv)

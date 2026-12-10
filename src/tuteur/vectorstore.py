@@ -33,6 +33,19 @@ class VectorStore:
 
         return SentenceTransformer(self.settings.embedding_model)
 
+    @cached_property
+    def _reranker(self):
+        from sentence_transformers import CrossEncoder  # chargé seulement si RERANK_MODEL est défini
+
+        return CrossEncoder(self.settings.rerank_model)
+
+    def _rerank(self, query: str, results: list["SearchResult"], k: int) -> list["SearchResult"]:
+        """Le cross-encoder lit la question et chaque passage ensemble : plus précis que la
+        comparaison d'embeddings, mais trop lent pour tout le cours, d'où un premier tri."""
+        scores = self._reranker.predict([(query, r.text) for r in results])
+        ranked = sorted(zip(scores, results, strict=True), key=lambda pair: pair[0], reverse=True)[:k]
+        return [SearchResult(id=r.id, text=r.text, metadata=r.metadata, score=float(s)) for s, r in ranked]
+
     def _embed(self, texts: list[str], kind: str) -> list[list[float]]:
         # Les modèles E5 attendent un préfixe "query: " ou "passage: ".
         if "e5" in self.settings.embedding_model.lower():
@@ -51,22 +64,41 @@ class VectorStore:
         return len(chunks)
 
     def search(
-        self, query: str, k: int | None = None, where: dict | None = None, mode: str | None = None
+        self,
+        query: str,
+        k: int | None = None,
+        where: dict | None = None,
+        mode: str | None = None,
+        extra_queries: list[str] | None = None,
     ) -> list[SearchResult]:
         """mode « dense » : embeddings seuls ; « hybride » : embeddings + BM25 fusionnés par RRF.
-        En hybride, `score` est le score RRF (sert à classer, pas une similarité)."""
+        `extra_queries` (ex. la question reformulée) : chaque requête donne ses classements, tous
+        fusionnés par RRF. Dès qu'il y a fusion, `score` est le score RRF (sert à classer, pas une
+        similarité). Avec RERANK_MODEL, les `hybrid_pool` premiers sont reclassés par le
+        cross-encoder, qui lit la question suivie de ses reformulations (mesuré : la question
+        d'élève seule faisait reculer le classement), et `score` devient le sien."""
         k = k or self.settings.top_k
+        if not self.settings.rerank_model:
+            return self._retrieve(query, k, where, mode, extra_queries)
+        candidates = self._retrieve(query, max(self.settings.hybrid_pool, k), where, mode, extra_queries)
+        return self._rerank(" ".join([query, *(extra_queries or [])]), candidates, k)
+
+    def _retrieve(
+        self, query: str, k: int, where: dict | None, mode: str | None, extra_queries: list[str] | None
+    ) -> list[SearchResult]:
         mode = mode or self.settings.search_mode
-        if mode == "dense":
-            return self._dense(query, k, where)
-        if mode != "hybride":
+        queries = [query, *(extra_queries or [])]
+        if mode not in ("dense", "hybride"):
             raise ValueError(f"Mode de recherche inconnu : {mode}")
+        if mode == "dense" and len(queries) == 1:
+            return self._dense(query, k, where)
 
         pool = max(self.settings.hybrid_pool, k)
-        dense = self._dense(query, pool, where)
-        lexical = self._lexical(query, pool, where)
-        by_id = {r.id: r for r in dense + lexical}
-        fused = rrf([[r.id for r in dense], [r.id for r in lexical]])[:k]
+        rankings = [self._dense(q, pool, where) for q in queries]
+        if mode == "hybride":
+            rankings += [self._lexical(q, pool, where) for q in queries]
+        by_id = {r.id: r for ranking in rankings for r in ranking}
+        fused = rrf([[r.id for r in ranking] for ranking in rankings])[:k]
         return [SearchResult(id=i, text=by_id[i].text, metadata=by_id[i].metadata, score=s) for i, s in fused]
 
     def _dense(self, query: str, k: int, where: dict | None) -> list[SearchResult]:

@@ -38,6 +38,42 @@ class Forbidden(TutorError):
     public_message = "You are not allowed to perform this action."
 
 
+class Conflict(TutorError):
+    code = "conflict"
+    http_status = 409
+    public_message = "The request conflicts with the current state."
+
+    def __init__(self, message: str | None = None, *, code: str | None = None) -> None:
+        super().__init__(message)
+        if code:
+            self.code = code  # stable, more precise code (e.g. "email_taken")
+
+
+class TooManyRequests(TutorError):
+    code = "too_many_requests"
+    http_status = 429
+    public_message = "Too many attempts. Please wait a few minutes."
+
+
+class PayloadTooLarge(TutorError):
+    code = "file_too_large"
+    http_status = 413
+    public_message = "The file is too large."
+
+
+class InvalidFile(TutorError):
+    """An upload that cannot be used; ``code`` says why (unsupported_format, encrypted_pdf...)."""
+
+    code = "invalid_file"
+    http_status = 422
+    public_message = "The file cannot be read."
+
+    def __init__(self, message: str | None = None, *, code: str | None = None) -> None:
+        super().__init__(message)
+        if code:
+            self.code = code
+
+
 class WorkflowTimeout(TutorError):
     code = "workflow_timeout"
     http_status = 504

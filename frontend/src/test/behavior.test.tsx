@@ -184,7 +184,7 @@ describe("preferences", () => {
     const user = userEvent.setup();
     renderWith(<PreferencesPanel />);
     const toggles = screen.getAllByRole("checkbox");
-    expect(toggles).toHaveLength(5);
+    expect(toggles).toHaveLength(7);
     toggles.forEach((box) => expect(box).not.toBeChecked());
     expect(screen.getByLabelText("Vision des couleurs")).toHaveValue("none");
     await user.click(screen.getByRole("checkbox", { name: "Contraste élevé" }));

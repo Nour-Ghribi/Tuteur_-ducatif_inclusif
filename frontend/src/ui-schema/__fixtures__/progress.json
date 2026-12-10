@@ -1,5 +1,5 @@
 {
-  "request_id": "c2fe3822f7b148adaa9cf3825478eaaf",
+  "request_id": "129c41b6ec1e4d9690bf0f3342ecd0d2",
   "workflow": "progress",
   "intent": "progress",
   "status": "ok",
@@ -34,5 +34,6 @@
       "prompt_version": null,
       "model_id": null
     }
-  }
+  },
+  "conversation_id": null
 }

@@ -95,6 +95,12 @@ export const RecommendationCardBlock = z.object({
   topic: text(200),
   rationale: text(500).nullish(),
   source: z.enum(["policy", "fallback"]).default("policy"),
+  strategy_id: text(64).nullish(),
+  policy_version: text(120).nullish(),
+  policy_type: text(64).nullish(),
+  policy_provenance: text(64).nullish(),
+  fallback_reason: text(500).nullish(),
+  action_scores: z.record(z.string(), z.number()).default({}),
 });
 export const MetricGridBlock = z.object({
   type: z.literal("metric_grid"),
@@ -123,6 +129,79 @@ export const FallbackBlock = z.object({
   text: text(2000).nullish(),
 });
 
+// --- Step 4: engagement + badge blocks ---
+export const BadgeView = z.object({
+  badge_id: id,
+  label: text(120),
+  icon: text(60),
+  tier: z.enum(["bronze", "silver", "gold", "special"]).default("bronze"),
+  earned_at: text(30).nullish(),
+});
+export const BadgeShelfBlock = z.object({
+  type: z.literal("badge_shelf"),
+  title_code: id.default("earned_badges"),
+  badges: z.array(BadgeView).min(1).max(50),
+});
+export const BadgeToastBlock = z.object({
+  type: z.literal("badge_toast"),
+  badges: z.array(BadgeView).min(1).max(5),
+});
+export const EngagementAxisView = z.object({
+  label_code: id,
+  score: z.number().min(0).max(1),
+  tier: z.enum(["low", "medium", "high"]).default("medium"),
+});
+export const EngagementBlock = z.object({
+  type: z.literal("engagement"),
+  axes: z.array(EngagementAxisView).min(1).max(3),
+  sessions_used: z.number().int().min(0).default(0),
+});
+
+// --- Step 7: audio + karaoke block ---
+export const WordTimestampView = z.object({
+  word: text(100),
+  start_ms: z.number().int().min(0),
+  end_ms: z.number().int().min(0),
+});
+export const AudioBlock = z.object({
+  type: z.literal("audio"),
+  asset_id: id,
+  duration_ms: z.number().int().min(0),
+  word_timestamps: z.array(WordTimestampView).max(2000).default([]),
+  speed: z.number().min(0.5).max(2.0).default(1.0),
+  language: text(10).nullish(),
+});
+
+// --- Step 10: video block ---
+export const VideoBlock = z.object({
+  type: z.literal("video"),
+  asset_id: id,
+  duration_s: z.number().min(0),
+  slide_count: z.number().int().min(1),
+  topic: text(200),
+});
+
+// --- explanatory video: illustrated scenes (diffusion) narrated with karaoke (speech) ---
+export const VideoSceneView = z.object({
+  heading: text(80),
+  narration: text(700),
+  image_asset_id: id.nullish(),
+  alt_text: text(300),
+  audio_asset_id: id.nullish(),
+  duration_ms: z.number().int().min(0).default(0),
+  word_timestamps: z.array(WordTimestampView).max(400).default([]),
+});
+export const VideoLessonBlock = z.object({
+  type: z.literal("video_lesson"),
+  title: text(120),
+  scenes: z.array(VideoSceneView).min(1).max(8),
+  language: text(10).nullish(),
+  credit: text(200).nullish(),
+  // the scenes as one MP4 (subtitles burned in); absent: the browser plays the scenes in order
+  video_asset_id: id.nullish(),
+  video_duration_ms: z.number().int().min(0).default(0),
+});
+
 export const UIBlock = z.discriminatedUnion("type", [
   HeadingBlock,
   TextBlock,
@@ -140,6 +219,12 @@ export const UIBlock = z.discriminatedUnion("type", [
   MetricGridBlock,
   BarChartBlock,
   ImageBlock,
+  BadgeShelfBlock,
+  BadgeToastBlock,
+  EngagementBlock,
+  AudioBlock,
+  VideoBlock,
+  VideoLessonBlock,
   FallbackBlock,
 ]);
 export type UIBlock = z.infer<typeof UIBlock>;
@@ -153,6 +238,13 @@ export const VerificationReport = z.object({
   issues: z.array(z.string()).default([]),
   notes: z.array(z.string()).default([]),
 });
+/** Page layout the agent chose from the needs the student declared (ADHD, autism, dyslexia). */
+export const Presentation = z.object({
+  layout: z.enum(["standard", "step_by_step", "predictable"]).catch("standard").default("standard"),
+  reading_aid: z.boolean().catch(false).default(false),
+});
+export type Presentation = z.infer<typeof Presentation>;
+
 export const UIMeta = z.object({
   language: z.string().nullish(),
   grounding: z.enum(["context_provided", "no_context", "not_applicable"]).default("not_applicable"),
@@ -164,9 +256,10 @@ export const UIMeta = z.object({
   warnings: z.array(z.string()).default([]),
   prompt_version: z.string().nullish(),
   model_id: z.string().nullish(),
-  remediation_strategy: z.string().nullish(),
-  policy_version: z.string().nullish(),
-  policy_provenance: z.enum(["simulation_trained", "rule_based_fallback"]).nullish(),
+  presentation: Presentation.catch({ layout: "standard", reading_aid: false }).default({
+    layout: "standard",
+    reading_aid: false,
+  }),
 });
 export type UIMeta = z.infer<typeof UIMeta>;
 
@@ -183,6 +276,8 @@ export const TutorResponseEnvelope = z.object({
   intent: z.string().nullish(),
   status: z.enum(["ok", "degraded", "failed"]),
   ui: z.unknown(),
+  /** Conversation the exchange was saved to (absent when the server keeps no memory). */
+  conversation_id: z.string().nullish(),
 });
 export type TutorResponseEnvelope = z.infer<typeof TutorResponseEnvelope>;
 export type TutorResponse = Omit<TutorResponseEnvelope, "ui"> & { ui: ParsedUI };

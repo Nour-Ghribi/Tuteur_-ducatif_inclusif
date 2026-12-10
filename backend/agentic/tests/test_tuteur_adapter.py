@@ -106,15 +106,14 @@ class TestGeneration:
                     student_answer="du CO2",
                     correct_answer="du dioxygène",
                     history=["Produits: erreur"],
+                    strategy_id="A1_simplified_explanation",
                 ),
             )
         )
         content = response.content
         assert content.diagnostic.startswith("Tu as peut-être")
-        assert (
-            content.exercise.items[0].item_type == "short_answer"
-        )  # flashcard item -> graded free text
-        assert content.exercise.items[0].reference_answer == "du dioxygène"
+        assert content.strategy_id == "A1_simplified_explanation"
+        assert content.exercise.items[0].item_type == "true_false"
         assert tutor.calls[0][1]["history"] == ["Produits: erreur"]
 
     @pytest.mark.parametrize(
@@ -227,6 +226,14 @@ class TestFullLoopOnModuleAdapters:
 
     @pytest.fixture
     def service(self, make_service, tutor, adapter_kwargs, tmp_path):
+        # With passages, the adapter runs the module's real Tutor: load it and its prompts first,
+        # as the server does at start-up (build_tutor), or the cold import (~0.7 s) exceeds the
+        # 0.2 s adapter timeout of the tests.
+        from tuteur.generation import Tutor  # noqa: F401
+        from tuteur.prompts import load_prompt
+
+        for name in ("answer", "quiz", "remediation"):
+            load_prompt(name)
         return make_service(
             retrieval=TuteurRetrievalAdapter(tutor, AssetRegistry(), tmp_path, **adapter_kwargs),
             generation=TuteurGenerationAdapter(tutor, **adapter_kwargs),
@@ -271,17 +278,24 @@ class TestFullLoopOnModuleAdapters:
             kinds[0] == "quiz_feedback" and "quiz" in kinds and kinds[-1] == "recommendation_card"
         )
         assert wrong.ui.meta.verification.passed
-        remediation_call = next(args for kind, args in tutor.calls if kind == "remediate")
-        assert remediation_call["student_answer"] == "Carotène"  # the text of the option chosen
-        assert remediation_call["correct_answer"] == "Chlorophylle"
+        # with the passages of the error, the module's real Tutor writes the remediation
+        _, prompt, _ = next(
+            c for c in tutor.llm.calls if c[2] == "SimplifiedExplanation"
+        )
+        assert "Carotène" in prompt  # the text of the option chosen
+        assert "Chlorophylle" in prompt
 
         exercise = next(b for b in wrong.ui.blocks if b.type == "quiz").questions[0]
-        assert exercise.item_type == "short_answer" and exercise.options == []
+        assert exercise.item_type == "true_false" and len(exercise.options) == 2
+        # The A1 retry question is a closed true/false item: it is answered by option and
+        # graded deterministically (no LLM grading call), unlike the former free-text item.
+        true_option = next(o for o in exercise.options if o.text == "Vrai")
         graded = await service.submit_answer(
             student,
             AnswerSubmission(
-                question_id=exercise.question_id, answer=StudentAnswer(text="de l'oxygène")
+                question_id=exercise.question_id,
+                answer=StudentAnswer(selected_option_id=true_option.option_id),
             ),
         )
-        assert graded.ui.blocks[0].is_correct and graded.ui.blocks[0].score == 0.9
-        assert tutor.llm.calls[-1][2] == "GradeResult"
+        assert graded.ui.blocks[0].is_correct and graded.ui.blocks[0].score == 1.0
+        assert tutor.llm.calls[-1][2] != "GradeResult"

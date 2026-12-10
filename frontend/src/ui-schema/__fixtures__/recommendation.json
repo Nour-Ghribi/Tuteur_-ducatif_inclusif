@@ -1,5 +1,5 @@
 {
-  "request_id": "e693742b7bf648b28203a796a719147d",
+  "request_id": "4eade57aeaa548ecaa7510b9f8503877",
   "workflow": "learning_path",
   "intent": "learning_path",
   "status": "ok",
@@ -8,7 +8,7 @@
     "blocks": [
       {
         "type": "recommendation_card",
-        "recommendation_id": "rec-4780619c63a1",
+        "recommendation_id": "rec-1fbc1aad3125",
         "activity_type": "revision",
         "difficulty": "easy",
         "topic": "photosynthèse",
@@ -17,7 +17,7 @@
       }
     ],
     "meta": {
-      "language": null,
+      "language": "fr",
       "grounding": "not_applicable",
       "sources": [],
       "verification": null,
@@ -30,5 +30,6 @@
       "prompt_version": null,
       "model_id": null
     }
-  }
+  },
+  "conversation_id": null
 }

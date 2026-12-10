@@ -1,5 +1,5 @@
 {
-  "request_id": "dca08cef1e4847d5b7495ebeacd3d372",
+  "request_id": "374dd225c70a4c639eaa7976be6d728a",
   "workflow": "answer",
   "intent": "answer",
   "status": "ok",
@@ -8,7 +8,7 @@
     "blocks": [
       {
         "type": "quiz_feedback",
-        "question_id": "005b0310bb5b4516-q1",
+        "question_id": "957c32b306104fea-q1",
         "is_correct": false,
         "score": 0.0,
         "correct_option_id": "a",
@@ -38,7 +38,7 @@
         "title": "photosynthèse",
         "questions": [
           {
-            "question_id": "dca08cef1e4847d5-q1",
+            "question_id": "374dd225c70a4c63-q1",
             "item_type": "mcq",
             "prompt": "Selon le cours, quelle affirmation est correcte ?",
             "options": [
@@ -60,7 +60,7 @@
       },
       {
         "type": "recommendation_card",
-        "recommendation_id": "rec-8e2230982c26",
+        "recommendation_id": "rec-c1fff2c645c8",
         "activity_type": "revision",
         "difficulty": "easy",
         "topic": "photosynthèse",
@@ -69,7 +69,7 @@
       }
     ],
     "meta": {
-      "language": null,
+      "language": "fr",
       "grounding": "context_provided",
       "sources": [
         {
@@ -113,5 +113,6 @@
       "prompt_version": "mock-0.1",
       "model_id": "mock-template"
     }
-  }
+  },
+  "conversation_id": "e7034bd90f5041a3b7557d82f95a4f26"
 }

@@ -3,7 +3,7 @@ import { DEFAULT_PREFERENCES, loadPreferences, savePreferences, type Preferences
 
 interface PreferencesValue {
   preferences: Preferences;
-  setPreferences: (next: Preferences) => void;
+  setPreferences: (next: Preferences | ((current: Preferences) => Preferences)) => void;
 }
 
 const PreferencesContext = createContext<PreferencesValue>({
@@ -25,6 +25,8 @@ export function PreferencesProvider({
     root.style.setProperty("--text-scale", String(preferences.text_scale));
     root.toggleAttribute("data-high-contrast", preferences.high_contrast);
     root.toggleAttribute("data-reduced", preferences.reduced_visual_complexity);
+    if (preferences.color_vision === "none") root.removeAttribute("data-color-vision");
+    else root.setAttribute("data-color-vision", preferences.color_vision);
     if (!initial) savePreferences(preferences);
   }, [preferences, initial]);
 
