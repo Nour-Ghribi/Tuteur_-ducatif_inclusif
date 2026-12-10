@@ -16,6 +16,13 @@ from tutor_agentic.profiles.store import InMemoryProfileStore
 # needs_to_preferences
 # ---------------------------------------------------------------------------
 
+def test_attention_needs_activate_audio_with_karaoke_and_short_steps():
+    for need in (CognitiveNeed.ADHD, CognitiveNeed.ADD):
+        prefs = needs_to_preferences(StudentProfile(subject_ref="s1", cognitive_need=need))
+        assert prefs.audio_enabled is True and prefs.karaoke_mode is True
+        assert prefs.short_segments is True
+
+
 def test_dyslexia_activates_audio_and_karaoke():
     profile = StudentProfile(
         subject_ref="s1",

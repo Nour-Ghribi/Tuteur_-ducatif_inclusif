@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from ..config import Settings
 from ..errors import AdapterError
 from ..history import RECURRING_THRESHOLD, HistorySnapshot
+from ..inclusion import adapt_png
 from ..integrations.contracts import (
     ActivityOption,
     AnswerEvaluationRequest,
@@ -677,6 +678,11 @@ class TutorNodes:
                 illustration = await generator.illustrate(
                     content.image_prompt, seed=seed, audience=_audience(state)
                 )
+                deficiency = _preferences(state).color_vision  # drawn for the declared colour vision
+                if deficiency is not ColorVisionDeficiency.NONE:
+                    illustration = replace(
+                        illustration, png=await asyncio.to_thread(adapt_png, illustration.png, deficiency)
+                    )
                 credit = f"Illustration : IA ({illustration.model}), à vérifier avec ton cours"
             except AdapterError:
                 warnings.append("illustration_unavailable")
@@ -717,7 +723,10 @@ class TutorNodes:
         speed = getattr(_preferences(state), "audio_speed", 1.0) or 1.0
         audience = _audience(state)  # drawing style for the learner's age
         results = await asyncio.gather(
-            *(self._lesson_scene(scene, language, speed, audience) for scene in content.scenes)
+            *(
+                self._lesson_scene(scene, language, speed, audience, _preferences(state).color_vision)
+                for scene in content.scenes
+            )
         )
         scenes = [scene for scene, _, _ in results]
         warnings = []
@@ -782,7 +791,9 @@ class TutorNodes:
             return None, 0
         return assets.register(path).asset_id, duration_ms
 
-    async def _lesson_scene(self, scene, language: str, speed: float, audience: str):
+    async def _lesson_scene(
+        self, scene, language: str, speed: float, audience: str, color_vision=ColorVisionDeficiency.NONE
+    ):
         """One scene's media; returns (view, illustration ok, narration ok)."""
         image_id, image_ok = None, True
         audio_id, duration_ms, words, audio_ok = None, 0, [], True
@@ -805,9 +816,8 @@ class TutorNodes:
                 return
             from ..visual import annotate, save
 
-            png = await asyncio.to_thread(
-                annotate, illustration.png, scene.labels, language=language
-            )
+            picture = await asyncio.to_thread(adapt_png, illustration.png, color_vision)
+            png = await asyncio.to_thread(annotate, picture, scene.labels, language=language)
             path = await asyncio.to_thread(save, png, lessons_dir)
             image_id = assets.register(path).asset_id
 

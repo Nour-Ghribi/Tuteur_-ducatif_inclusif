@@ -19,7 +19,11 @@ from tutor_agentic.integrations.diffusion import (
     Illustration,
 )
 from tutor_agentic.routing.router import IntentRouter
-from tutor_agentic.schemas.common import PresentationFormat
+from tutor_agentic.schemas.common import (
+    AccessibilityPreferences,
+    ColorVisionDeficiency,
+    PresentationFormat,
+)
 from tutor_agentic.schemas.content import VisualKeyPoint, VisualSummaryContent
 from tutor_agentic.schemas.requests import ExperienceRequest
 from tutor_agentic.visual import compose
@@ -148,6 +152,34 @@ async def test_without_the_diffusion_service_the_summary_still_arrives(visual_se
     unconfigured = await visual_service(None).create_experience(student, _request())
     assert unconfigured.ui.blocks[0].type == "image"
     assert "illustration_unavailable" not in unconfigured.ui.meta.warnings
+
+
+async def test_the_illustration_is_colour_adapted_for_a_declared_colour_vision(
+    visual_service, student, monkeypatch
+):
+    seen = []
+
+    def spy(png, deficiency):
+        seen.append(deficiency)
+        return png
+
+    monkeypatch.setattr("tutor_agentic.graph.nodes.adapt_png", spy)
+    request = _request().model_copy(
+        update={"preferences": AccessibilityPreferences(color_vision=ColorVisionDeficiency.PROTANOPIA)}
+    )
+    response = await visual_service(FakeGenerator()).create_experience(student, request)
+    assert response.ui.blocks[0].type == "image"
+    assert seen == [ColorVisionDeficiency.PROTANOPIA]
+
+
+def test_adapt_png_changes_reds_and_keeps_the_picture_valid():
+    from tutor_agentic.inclusion import adapt_png
+
+    red = _png((200, 40, 30))
+    adapted = adapt_png(red, ColorVisionDeficiency.PROTANOPIA)
+    assert adapted != red
+    assert Image.open(io.BytesIO(adapted)).size == (64, 64)
+    assert adapt_png(red, ColorVisionDeficiency.NONE) == red
 
 
 # --- the HTTP client -------------------------------------------------------------------------
