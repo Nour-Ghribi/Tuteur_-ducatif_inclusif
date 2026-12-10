@@ -45,7 +45,9 @@ from tuteur.adaptive.models import stable_skill_id
 # ---------------------------------------------------------------------------
 
 _DEFAULT_CHECKPOINT = Path(__file__).resolve().parents[2] / "models" / "linucb_demo_v1.json"
-_CHECKPOINT = os.getenv("RL_POLICY_CHECKPOINT", str(_DEFAULT_CHECKPOINT))
+# An empty value (e.g. compose's "${RL_POLICY_CHECKPOINT:-}") means "not set": use the default.
+# A non-empty but invalid path is NOT replaced: it fails explicitly at load time.
+_CHECKPOINT = os.getenv("RL_POLICY_CHECKPOINT", "").strip() or str(_DEFAULT_CHECKPOINT)
 _LEARNING_MODE = os.getenv("RL_LEARNING_MODE", "frozen_inference")
 _VALID_MODES = {
     "synthetic_demo",

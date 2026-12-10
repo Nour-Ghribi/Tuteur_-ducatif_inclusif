@@ -415,3 +415,30 @@ def test_history_features_come_from_the_ledger_without_inventing_data(monkeypatc
     assert state.prior_displayed_remediation_count == 1
     assert state.prior_observed_recovery_rate == 1.0
     assert state.to_vector()[18] == 0.0  # recovery-rate mask: now observed
+
+
+@pytest.mark.parametrize("empty", ["", "   "])
+def test_empty_checkpoint_variable_means_default_checkpoint(monkeypatch, tmp_path, empty) -> None:
+    """Regression: compose passes RL_POLICY_CHECKPOINT="" when unset; that must not disable LinUCB."""
+    _, client = load_service(monkeypatch, tmp_path, None, checkpoint=empty)
+    ready = client.get("/ready").json()
+    assert ready["policy_mode"] == "linucb" and ready["status"] == "ok"
+    assert ready["checkpoint_error"] is None
+    assert recommend(client)["policy_type"] == "linucb"
+
+
+def test_explicitly_invalid_checkpoint_still_fails_loudly(monkeypatch, tmp_path) -> None:
+    _, client = load_service(monkeypatch, tmp_path, None, checkpoint=str(tmp_path / "nope.json"))
+    ready = client.get("/ready").json()
+    assert ready["status"] == "degraded" and ready["checkpoint_error"]
+    response = client.post(
+        "/v1/recommend",
+        json={
+            "student_ref": "s1",
+            "course_id": "c1",
+            "topic": "t",
+            "features": FEATURES,
+            "available_activities": ACTIVITIES,
+        },
+    )
+    assert response.status_code == 503
