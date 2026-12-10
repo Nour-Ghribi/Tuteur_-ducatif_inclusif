@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     rag_service_url: AnyHttpUrl | None = None
     genai_service_url: AnyHttpUrl | None = None
     rl_service_url: AnyHttpUrl | None = None
+    # Expose policy version, per-action scores and fallback reason to the client (teacher/dev).
+    rl_diagnostics: bool = False
     learning_records_service_url: AnyHttpUrl | None = None
     inclusion_service_url: AnyHttpUrl | None = None
     service_api_key: SecretStr | None = None

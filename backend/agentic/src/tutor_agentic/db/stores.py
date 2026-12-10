@@ -56,7 +56,8 @@ class SqlStudentHistory:
                 score=row.score,
                 time_spent_s=row.time_spent_s,
                 observed_errors=json.loads(row.observed_errors_json),
-                at=row.at.timestamp(),
+                # SQLite returns naive datetimes that were stored as UTC.
+                at=(row.at if row.at.tzinfo else row.at.replace(tzinfo=UTC)).timestamp(),
             )
             for row in reversed(rows)
         ]

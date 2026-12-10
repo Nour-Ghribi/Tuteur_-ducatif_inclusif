@@ -165,6 +165,12 @@ class RecommendationCardBlock(StrictModel):
     topic: bounded(200)
     rationale: bounded(500) | None = None
     source: Literal["policy", "fallback"] = "policy"
+    strategy_id: bounded(64) | None = None
+    policy_version: bounded(120) | None = None
+    policy_type: bounded(64) | None = None
+    policy_provenance: bounded(64) | None = None
+    fallback_reason: bounded(500) | None = None
+    action_scores: dict[str, float] = Field(default_factory=dict)
 
 
 class Metric(StrictModel):

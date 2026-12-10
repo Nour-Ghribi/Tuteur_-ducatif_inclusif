@@ -1,0 +1,123 @@
+{
+  "ready_before": {
+    "status": "ok",
+    "policy_mode": "linucb",
+    "learning_mode": "experimental_online",
+    "online_learning_enabled": true,
+    "fallback_allowed": false,
+    "policy_version": "linucb-19d-synthetic-v1",
+    "provenance": "simulation_trained",
+    "checkpoint": "<local>\\models\\linucb_demo_v1.json",
+    "checkpoint_error": null,
+    "ledger": {
+      "decisions": 0,
+      "feedback": 0,
+      "policy_updates": 0,
+      "pending_feedback": 0
+    }
+  },
+  "trace": [
+    {
+      "attempt": 1,
+      "block_types": [
+        "quiz_feedback",
+        "callout",
+        "callout",
+        "text",
+        "quiz",
+        "recommendation_card"
+      ],
+      "recommendation_id": "rec-3bfb0e5e5e6c",
+      "strategy_id": "A3_scaffolded_mcq",
+      "policy_type": "linucb",
+      "policy_version_at_decision": "linucb-19d-synthetic-v1",
+      "action_scores": {
+        "A0_guided_hint": 16.316496361305415,
+        "A1_simplified_explanation": 0.6738315045568298,
+        "A2_worked_example": 1.4461277435554525,
+        "A3_scaffolded_mcq": 16.35812845609954,
+        "A4_targeted_revision": 0.8477610856717004
+      },
+      "retry_item_type": "mcq",
+      "retry_correct": true,
+      "policy_updates_before": 0,
+      "policy_updates_after": 1,
+      "policy_version_after": "linucb-19d-synthetic-v1+online.1",
+      "remediation_excerpt": "QCM \u00e9tay\u00e9 avec indices: La photosynth\u00e8se est le processus par lequel les plantes vertes transforment l'\u00e9nergie lumineuse"
+    },
+    {
+      "attempt": 2,
+      "block_types": [
+        "quiz_feedback",
+        "callout",
+        "callout",
+        "text",
+        "quiz",
+        "recommendation_card"
+      ],
+      "recommendation_id": "rec-b4d393082911",
+      "strategy_id": "A2_worked_example",
+      "policy_type": "linucb",
+      "policy_version_at_decision": "linucb-19d-synthetic-v1+online.1",
+      "action_scores": {
+        "A0_guided_hint": 0.2308656120647329,
+        "A1_simplified_explanation": 0.6212860473836247,
+        "A2_worked_example": 0.6234539790800138,
+        "A3_scaffolded_mcq": 0.5306234323154967,
+        "A4_targeted_revision": 0.04787513142195829
+      },
+      "retry_item_type": "mcq",
+      "retry_correct": false,
+      "policy_updates_before": 1,
+      "policy_updates_after": 2,
+      "policy_version_after": "linucb-19d-synthetic-v1+online.2",
+      "remediation_excerpt": "Exemple r\u00e9solu \u00e9tape par \u00e9tape: La photosynth\u00e8se est le processus par lequel les plantes vertes transforment l'\u00e9nergie l"
+    },
+    {
+      "attempt": 3,
+      "block_types": [
+        "quiz_feedback",
+        "callout",
+        "callout",
+        "text",
+        "quiz",
+        "recommendation_card"
+      ],
+      "recommendation_id": "rec-e5fbeaa3b0ef",
+      "strategy_id": "A2_worked_example",
+      "policy_type": "linucb",
+      "policy_version_at_decision": "linucb-19d-synthetic-v1+online.2",
+      "action_scores": {
+        "A0_guided_hint": -0.10522119969596426,
+        "A1_simplified_explanation": 0.5000843829566244,
+        "A2_worked_example": 0.5228150366961091,
+        "A3_scaffolded_mcq": 0.3183249194680961,
+        "A4_targeted_revision": -0.0015722713769210916
+      },
+      "retry_item_type": "mcq",
+      "retry_correct": true,
+      "policy_updates_before": 2,
+      "policy_updates_after": 3,
+      "policy_version_after": "linucb-19d-synthetic-v1+online.3",
+      "remediation_excerpt": "Exemple r\u00e9solu \u00e9tape par \u00e9tape: La photosynth\u00e8se est le processus par lequel les plantes vertes transforment l'\u00e9nergie l"
+    }
+  ],
+  "ready_after": {
+    "status": "ok",
+    "policy_mode": "linucb",
+    "learning_mode": "experimental_online",
+    "online_learning_enabled": true,
+    "fallback_allowed": false,
+    "policy_version": "linucb-19d-synthetic-v1+online.3",
+    "provenance": "simulation_trained",
+    "checkpoint": "<local>\\models\\linucb_demo_v1.json",
+    "checkpoint_error": null,
+    "ledger": {
+      "decisions": 6,
+      "feedback": 3,
+      "policy_updates": 3,
+      "pending_feedback": 0
+    }
+  },
+  "notice": "Offline validation: GenAI/RAG are mocks (simulated=true); RL service and LinUCB are real. Synthetic student; the checkpoint is simulation-trained."
+}

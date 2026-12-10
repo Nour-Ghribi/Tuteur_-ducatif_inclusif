@@ -95,6 +95,12 @@ export const RecommendationCardBlock = z.object({
   topic: text(200),
   rationale: text(500).nullish(),
   source: z.enum(["policy", "fallback"]).default("policy"),
+  strategy_id: text(64).nullish(),
+  policy_version: text(120).nullish(),
+  policy_type: text(64).nullish(),
+  policy_provenance: text(64).nullish(),
+  fallback_reason: text(500).nullish(),
+  action_scores: z.record(z.string(), z.number()).default({}),
 });
 export const MetricGridBlock = z.object({
   type: z.literal("metric_grid"),

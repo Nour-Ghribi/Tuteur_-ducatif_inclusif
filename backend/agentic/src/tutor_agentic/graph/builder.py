@@ -74,7 +74,9 @@ def build_tutor_graph(deps: GraphDependencies):
         ["generate_content", "attach_images", "recover"],
     )
     graph.add_conditional_edges(
-        "recommend_activity", edges.after_recommendation, ["attach_images", "recover"]
+        "recommend_activity",
+        edges.after_recommendation,
+        ["retrieve_context", "generate_content", "attach_images", "recover"],
     )
     graph.add_edge("attach_images", "plan_ui")
     # Audio and video run in parallel after plan_ui, then both feed finalize

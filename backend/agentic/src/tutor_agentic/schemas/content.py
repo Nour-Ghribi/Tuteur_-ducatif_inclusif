@@ -233,6 +233,13 @@ class RemediationContent(ContractModel):
     diagnostic: bounded(1000) | None = None
     explanation: bounded(4000)
     exercise: QuizContent
+    strategy_id: Literal[
+        "A0_guided_hint",
+        "A1_simplified_explanation",
+        "A2_worked_example",
+        "A3_scaffolded_mcq",
+        "A4_targeted_revision",
+    ] | None = None
 
 
 class ReportSummaryContent(ContractModel):

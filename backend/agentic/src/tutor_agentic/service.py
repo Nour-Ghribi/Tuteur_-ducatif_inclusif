@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 import time
 import uuid
 from pathlib import Path
@@ -17,7 +18,7 @@ from .auth import Principal
 from .config import Settings, get_settings
 from .conversations import ConversationLog, ExchangeKind, InMemoryConversationLog
 from .engagement import EngagementService
-from .errors import NotFound, TutorError, WorkflowTimeout
+from .errors import AdapterError, NotFound, TutorError, WorkflowTimeout
 from .graph import GraphDependencies, build_tutor_graph, ui_planner
 from .history import Attempt, InMemoryStudentHistory, StudentHistoryStore
 from .integrations import AdapterSet, build_adapters
@@ -34,6 +35,7 @@ from .reporting import ParentReportService, export_pdf
 from .routing import IntentRouter
 from .safety import SafetyService
 from .schemas.common import AccessibilityPreferences, Difficulty, Workflow
+from .schemas.content import GenerationTask
 from .schemas.requests import (
     ActivityOutcome,
     AnswerSubmission,
@@ -47,6 +49,8 @@ from .schemas.ui import CalloutBlock, UIMeta, UISpec
 from .state import IssuedQuestion, TutorState
 from .store import InMemoryIssuedActivityStore, IssuedActivityStore
 from .telemetry import WORKFLOW_COMPLETED, Telemetry, request_id_var
+
+logger = logging.getLogger(__name__)
 
 
 class TutorService:
@@ -327,7 +331,9 @@ class TutorService:
             )
             # Run engagement + badge evaluation after each graded answer
             self._engagement.run_after_session(principal.subject_ref)
+            await self._report_recovery(principal, issued, evaluation, submission.time_spent_s)
         self._persist(state, principal, issued.course_id)
+        await self._report_delivery(principal, state)
         return self._remember(
             principal,
             submission.conversation_id,
@@ -358,20 +364,57 @@ class TutorService:
         self._persist(state, principal, request.course_id)
         return self._response(state)
 
+    async def _report_recovery(
+        self, principal: Principal, issued: IssuedQuestion, evaluation, time_spent_s: float | None
+    ) -> None:
+        """Reward signal: the graded retry question of an RL remediation (r = 1 if correct).
+
+        The event id is derived from the question id, so a replay cannot update the policy twice.
+        A failure of the RL service never blocks the learner's feedback: it is logged and the
+        reward stays unobserved (never turned into a failure).
+        """
+        if issued.recovery_for_recommendation_id is None or issued.recovery_strategy_id is None:
+            return
+        try:
+            await self._adapters.recommendation.report_outcome(
+                OutcomeReport(
+                    event_id=f"recovery-{issued.item.item_id}"[:64],
+                    recommendation_id=issued.recovery_for_recommendation_id,
+                    student_ref=principal.subject_ref,
+                    completed=True,
+                    score=evaluation.score,
+                    time_spent_s=time_spent_s,
+                    delivered_strategy_id=issued.recovery_strategy_id,
+                    recovered=evaluation.is_correct,
+                    delivery_status="delivered",
+                )
+            )
+        except AdapterError:
+            logger.warning("rl_reward_report_failed", exc_info=True)
+
     async def record_outcome(
         self, principal: Principal, recommendation_id: str, outcome: ActivityOutcome
     ) -> OutcomeAck:
         """Forwards the activity outcome to the RL service (reward signal); no training here."""
         principal.require_role("student")
-        if self._store.get_recommendation(recommendation_id, principal.subject_ref) is None:
+        recommendation = self._store.get_recommendation(
+            recommendation_id, principal.subject_ref
+        )
+        if recommendation is None:
             raise NotFound("Unknown or expired recommendation.")
         ack = await self._adapters.recommendation.report_outcome(
             OutcomeReport(
+                event_id=f"out-{uuid.uuid4().hex[:20]}",
                 recommendation_id=recommendation_id,
                 student_ref=principal.subject_ref,
                 completed=outcome.completed,
                 score=outcome.score,
                 time_spent_s=outcome.time_spent_s,
+                delivered_strategy_id=recommendation.delivered_strategy_id,
+                # Never derived here: the only reward is the graded retry question of the
+                # remediation (see _report_recovery); a self-reported activity is not it.
+                recovered=None,
+                delivery_status="delivered" if outcome.completed else "interrupted",
             )
         )
         return OutcomeAck(
@@ -606,14 +649,61 @@ class TutorService:
         if principal.role != "student":
             return
         topic = state["plan"].topic if state.get("plan") else ""
+        rec = self._delivered_remediation(state)
+        link = rec.recommendation_id if rec is not None else None
         for item in state.get("issued_questions", []):
             self._store.put_question(
                 IssuedQuestion(
-                    item=item, owner_ref=principal.subject_ref, course_id=course_id, topic=topic
+                    item=item,
+                    owner_ref=principal.subject_ref,
+                    course_id=course_id,
+                    topic=topic,
+                    recovery_for_recommendation_id=link,
+                    recovery_strategy_id=rec.delivered_strategy_id if link and rec else None,
                 )
             )
-        if (rec := state.get("recommendation")) is not None:
-            self._store.put_recommendation(principal.subject_ref, rec)
+        if (decided := state.get("recommendation")) is not None:
+            self._store.put_recommendation(principal.subject_ref, decided)
+
+    @staticmethod
+    def _delivered_remediation(state: TutorState):
+        """The RL decision whose strategy was really written into the remediation, else None."""
+        rec = state.get("recommendation")
+        plan = state.get("plan")
+        generation = state.get("generation")
+        if (
+            rec is not None
+            and plan is not None
+            and plan.task is GenerationTask.REMEDIATION
+            and generation is not None
+            and getattr(generation.content, "strategy_id", None) == rec.delivered_strategy_id
+        ):
+            return rec
+        return None
+
+    async def _report_delivery(self, principal: Principal, state: TutorState) -> None:
+        """Tell the RL ledger the remediation was displayed (outcome still unobserved).
+
+        This feeds the "displayed remediation" history features. It is a censored event: the
+        later graded retry supersedes it.
+        """
+        rec = self._delivered_remediation(state)
+        if rec is None:
+            return
+        try:
+            await self._adapters.recommendation.report_outcome(
+                OutcomeReport(
+                    event_id=f"delivered-{rec.recommendation_id}"[:64],
+                    recommendation_id=rec.recommendation_id,
+                    student_ref=principal.subject_ref,
+                    completed=False,
+                    delivered_strategy_id=rec.delivered_strategy_id,
+                    recovered=None,
+                    delivery_status="delivered",
+                )
+            )
+        except AdapterError:
+            logger.warning("rl_delivery_report_failed", exc_info=True)
 
     @staticmethod
     def _response(state: TutorState) -> TutorResponse:

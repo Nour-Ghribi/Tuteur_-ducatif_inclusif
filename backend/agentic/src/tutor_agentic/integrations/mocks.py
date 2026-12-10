@@ -331,11 +331,24 @@ def build_mock_content(request: GenerationRequest) -> dict:
             ],
         }
     if task is GenerationTask.REMEDIATION:
+        strategy = request.remediation.strategy_id if request.remediation else None
+        labels_by_strategy = {
+            "A0_guided_hint": "Indice guidé progressif",
+            "A1_simplified_explanation": "Explication simplifiée",
+            "A2_worked_example": "Exemple résolu étape par étape",
+            "A3_scaffolded_mcq": "QCM étayé avec indices",
+            "A4_targeted_revision": "Révision ciblée de la notion",
+        }
         return {
             "kind": "remediation",
             "diagnostic": f"[simulated] {topic}",
-            "explanation": _clip(" ".join(sentences[:3]), 4000),
+            "explanation": _clip(
+                f"{labels_by_strategy.get(strategy, 'Remédiation')}: "
+                + " ".join(sentences[:3]),
+                4000,
+            ),
             "exercise": quiz(1),
+            "strategy_id": strategy,
         }
     # REPORT_SUMMARY: built from aggregates only.
     weakest = sorted(request.report_aggregates or [], key=lambda t: t.success_rate)[:3]
@@ -474,6 +487,13 @@ class MockRecommendationAdapter(_MockAdapter):
                 topic=choice.topic,
                 policy_version="mock-heuristic-0",
                 simulated=True,
+                proposed_strategy_id="A1_simplified_explanation",
+                delivered_strategy_id="A1_simplified_explanation",
+                policy_type="rule_based_fallback",
+                policy_provenance="rule_based_fallback",
+                fallback_reason="Explicit offline mock; no RL inference executed",
+                state_hash="mock-state",
+                action_scores={},
             )
 
         return await self._mock("recommend", build)
@@ -481,7 +501,9 @@ class MockRecommendationAdapter(_MockAdapter):
     async def report_outcome(self, request: OutcomeReport) -> OutcomeAckResponse:
         def build() -> OutcomeAckResponse:
             self.outcomes.append(request)
-            return OutcomeAckResponse(accepted=True, simulated=True)
+            return OutcomeAckResponse(
+                accepted=True, simulated=True, update_status="frozen"
+            )
 
         return await self._mock("report_outcome", build)
 

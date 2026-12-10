@@ -34,6 +34,7 @@ class HistorySnapshot(BaseModel):
     avg_time_s: float | None = None
     error_labels: list[str] = Field(default_factory=list)
     attempts_total: int = 0
+    last_attempt_at: float | None = None  # epoch seconds of the latest recorded attempt
 
 
 class StudentHistoryStore(Protocol):
@@ -88,4 +89,5 @@ def summarize(
         avg_time_s=sum(times) / len(times) if times else None,
         error_labels=labels[-5:],
         attempts_total=len(attempts),
+        last_attempt_at=max((a.at for a in attempts), default=None),
     )
