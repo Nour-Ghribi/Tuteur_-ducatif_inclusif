@@ -91,6 +91,29 @@ jobs:
   # ─────────────────────────────────────────────────────────────
   # 3. Frontend
   # ─────────────────────────────────────────────────────────────
+  quality-rl:
+    name: Python - RL service and online learning
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/rl/pyproject.toml
+      - name: Install tuteur and RL service
+        run: |
+          pip install -e .
+          pip install -e "backend/rl[dev]"
+          pip install -e backend/agentic  # service <-> agentic contract test
+          pip install "ruff==0.14.1"  # same pinned version as requirements.txt
+      - name: Ruff - RL
+        run: python -m ruff check backend/rl src/tuteur/adaptive/policy.py src/tuteur/adaptive/models.py src/tuteur/adaptive/state.py src/tuteur/adaptive/synthetic.py
+      - name: Pytest - RL
+        run: python -m pytest backend/rl/tests -q
+
   quality-frontend:
     name: Frontend — TypeScript + tests + build
     runs-on: ubuntu-latest
@@ -122,7 +145,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────
   docker:
     name: Docker — build + smoke test
-    needs: [quality-mlops, quality-agentic]
+    needs: [quality-mlops, quality-agentic, quality-rl]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -162,4 +185,5 @@ jobs:
           docker run --rm -d --name rl-ci -p 8002:8001 tuteur-inclusif-rl:ci
           sleep 6
           curl --fail http://localhost:8002/health
+          curl --fail http://localhost:8002/ready | grep -q '"policy_mode":"linucb"'
           docker stop rl-ci

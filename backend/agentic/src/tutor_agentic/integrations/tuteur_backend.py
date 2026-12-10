@@ -258,22 +258,39 @@ class TuteurGenerationAdapter(_TuteurAdapter):
             )
         elif task is GenerationTask.REMEDIATION and request.remediation:
             r = request.remediation
-            rem = tutor.remediate(
-                r.question,
-                r.student_answer,
-                r.correct_answer,
+            if not r.strategy_id:
+                raise ValueError("RL strategy is required for adaptive remediation")
+            rem = tutor.adaptive_remediate(
+                strategy_id=r.strategy_id,
+                question=r.question,
+                student_answer=r.student_answer,
+                correct_answer=r.correct_answer,
+                competence=request.topic,
                 history=r.history or None,
                 reading_level=level,
                 language=lang,
                 school_level=school_level,
                 needs=needs,
             )
+            payload = rem.model_dump()
+            explanation_parts = []
+            for key in (
+                "hint", "guiding_question", "explanation", "example_problem",
+                "summary", "common_error", "conclusion",
+            ):
+                if value := payload.get(key):
+                    explanation_parts.append(str(value))
+            for key in ("key_points", "steps", "scaffold_steps"):
+                explanation_parts.extend(str(value) for value in payload.get(key, []))
             content = RemediationContent(
                 diagnostic=cut(rem.diagnostic, 1000) if rem.diagnostic else None,
-                explanation=cut(_without_page_zero(rem.explanation), 4000),
-                exercise=QuizContent(title=title, items=[to_quiz_item(rem.exercise, "r1")]),
+                explanation=cut(_without_page_zero("\n\n".join(explanation_parts)), 4000),
+                exercise=QuizContent(
+                    title=title, items=[to_quiz_item(rem.retry_question, "r1")]
+                ),
+                strategy_id=r.strategy_id,
             )
-            pages = sorted(set(rem.exercise.source_pages))
+            pages = sorted(set(rem.source_pages + rem.retry_question.source_pages))
         elif task is GenerationTask.REPORT_SUMMARY:
             content, prompt_version = summarize_report(
                 tutor.llm, request.report_aggregates or [], request.report_period or ""

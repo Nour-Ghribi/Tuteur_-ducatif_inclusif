@@ -96,7 +96,7 @@ export function OnboardingPage({ onDone }: Props) {
   const autoPrefs: string[] = [];
   if (cognitiveNeed === "dyslexia") autoPrefs.push("Texte aéré et simplifié, lecture audio karaoké");
   if (cognitiveNeed === "adhd" || cognitiveNeed === "add")
-    autoPrefs.push("Une étape à la fois, consignes courtes avec un objectif, audio");
+    autoPrefs.push("Une étape à la fois, consignes courtes avec un objectif, audio avec mot surligné");
   if (cognitiveNeed === "autism") autoPrefs.push("Plan annoncé, langage littéral sans images de style, affichage épuré");
   if (cognitiveNeed === "dyscalculia") autoPrefs.push("Nombres en chiffres et en mots, un calcul à la fois");
   if (visionNeed === "blind") autoPrefs.push("Lecteur d'écran, audio en premier, tout décrit en mots");

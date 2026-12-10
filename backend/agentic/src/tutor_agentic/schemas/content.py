@@ -176,6 +176,19 @@ class VisualKeyPoint(ContractModel):
     detail: bounded(300)  # one sentence, shown under the image
 
 
+class ImageLabel(ContractModel):
+    """An annotation the platform writes on the illustration, like a textbook figure's labels.
+
+    ``text`` is the course's own term for a part of the picture (an organ, a component, a place),
+    in the learner's language; ``x`` and ``y`` (0 to 1, from the top left) are where the image
+    prompt placed that part. The diffusion model never writes it: it spells letters badly.
+    """
+
+    text: bounded(40)
+    x: float = Field(ge=0.0, le=1.0)
+    y: float = Field(ge=0.0, le=1.0)
+
+
 class VisualSummaryContent(ContractModel):
     """A summary picture: key points of the course around an illustration.
 
@@ -189,6 +202,7 @@ class VisualSummaryContent(ContractModel):
     key_points: list[VisualKeyPoint] = Field(min_length=2, max_length=6)
     image_prompt: bounded(600)
     alt_text: bounded(300)
+    labels: list[ImageLabel] = Field(default_factory=list, max_length=6)
 
 
 class VideoScene(ContractModel):
@@ -196,6 +210,7 @@ class VideoScene(ContractModel):
     narration: bounded(700)  # read aloud, and shown as karaoke subtitles
     image_prompt: bounded(600)  # English, for the text-to-image diffusion model
     alt_text: bounded(300)
+    labels: list[ImageLabel] = Field(default_factory=list, max_length=6)
 
 
 class VideoLessonContent(ContractModel):
@@ -218,6 +233,13 @@ class RemediationContent(ContractModel):
     diagnostic: bounded(1000) | None = None
     explanation: bounded(4000)
     exercise: QuizContent
+    strategy_id: Literal[
+        "A0_guided_hint",
+        "A1_simplified_explanation",
+        "A2_worked_example",
+        "A3_scaffolded_mcq",
+        "A4_targeted_revision",
+    ] | None = None
 
 
 class ReportSummaryContent(ContractModel):

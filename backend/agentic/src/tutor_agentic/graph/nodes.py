@@ -9,7 +9,8 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
-from dataclasses import dataclass
+import time
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
@@ -17,6 +18,7 @@ from pydantic import ValidationError
 from ..config import Settings
 from ..errors import AdapterError
 from ..history import RECURRING_THRESHOLD, HistorySnapshot
+from ..inclusion import adapt_png
 from ..integrations.contracts import (
     ActivityOption,
     AnswerEvaluationRequest,
@@ -312,6 +314,24 @@ class TutorNodes:
             else None,
             critic_feedback=previous.issues if previous and not previous.passed else [],
         )
+        if (
+            plan.task is GenerationTask.REMEDIATION
+            and (request.remediation is None or not request.remediation.strategy_id)
+        ):
+            # No RL decision, no adaptive remediation: never invent an unattributed strategy.
+            return {
+                "generation": None,
+                "generation_attempts": attempts,
+                "warnings": ["remediation_requires_rl_strategy"],
+                "errors": [
+                    NodeError(
+                        node="generate_content",
+                        code="rl_strategy_missing",
+                        service="rl",
+                        fatal=state["workflow"] is not Workflow.ANSWER,
+                    )
+                ],
+            }
         try:
             response = await self._adapters.generation.generate(request)
         except AdapterError as exc:
@@ -448,7 +468,16 @@ class TutorNodes:
                 # Same string the GenAI module searches for in remediate().
                 retrieval_query=f"{item.prompt} {correct_text}"[:2000],
                 needs_retrieval=wrong,
-                needs_recommendation=submission.request_recommendation,
+                # A wrong answer always needs the RL decision first: it selects the remediation
+                # strategy that GenAI then writes (RL -> retrieval -> generation).
+                # A recovered retry closes the loop: no new RL decision (it would never be
+                # rewarded and would distort the decision counters).
+                needs_recommendation=(
+                    submission.request_recommendation
+                    and issued.recovery_for_recommendation_id is None
+                )
+                or wrong,
+                show_recommendation=submission.request_recommendation,
                 n_items=1 if wrong else None,
             ),
             "generation_attempts": 0,
@@ -477,7 +506,6 @@ class TutorNodes:
                 ],
             }
 
-        prefs = _preferences(state)
         history = state.get("history") or HistorySnapshot()
         evaluation = state.get("evaluation")
         if workflow is Workflow.LEARNING_PATH:
@@ -493,20 +521,39 @@ class TutorNodes:
             )
         scores = [*history.recent_scores, *([evaluation.score] if evaluation else [])][-10:]
 
-        # Build declared_needs: accessibility + profile + engagement context for RL
-        declared = list(prefs.declared_needs())
-        if sl := state.get("school_level"):
-            declared.append(f"school_level:{sl.value if hasattr(sl, 'value') else sl}")
-        if cn := state.get("cognitive_need"):
-            val = cn.value if hasattr(cn, "value") else str(cn)
-            if val != "none":
-                declared.append(f"cognitive:{val}")
+        consecutive_failures = 0
+        for score in reversed(scores):
+            if score >= 0.5:
+                break
+            consecutive_failures += 1
+        prior_scores = scores[:-1] if evaluation else scores
+        trend = None
+        if len(scores) >= 6:
+            trend = sum(scores[-3:]) / 3 - sum(scores[-6:-3]) / 3
 
         features = LearnerFeatures(
             recent_scores=scores,
             avg_time_s=history.avg_time_s,
             last_outcome=last,
-            declared_needs=declared,
+            # Accessibility preferences are generation constraints, never policy penalties.
+            declared_needs=[],
+            prior_answer_count=history.attempts_total,
+            skill_attempt_count_prior=len(prior_scores),
+            skill_accuracy_prior=(sum(prior_scores) / len(prior_scores)) if prior_scores else None,
+            consecutive_failures=consecutive_failures,
+            recent_performance_trend=trend,
+            # Time of the answer being remediated; unknown (masked) when not measured. The
+            # historical average is a different quantity and must not stand in for it.
+            time_since_previous_answer_s=(
+                max(0.0, time.time() - history.last_attempt_at)
+                if history.last_attempt_at is not None
+                else None
+            ),
+            current_response_time_s=(
+                submission.time_spent_s
+                if (submission := state.get("answer_submission")) is not None
+                else None
+            ),
         )
 
         catalog = default_activity_catalog(topic[:200])
@@ -545,17 +592,30 @@ class TutorNodes:
                     )
                 ],
             }
-        return {
-            "recommendation": RecommendationOutcome(
+        recommendation = RecommendationOutcome(
                 recommendation_id=response.recommendation_id,
                 activity_type=response.activity_type,
                 difficulty=response.difficulty,
                 topic=response.topic,
                 rationale=response.rationale,
                 policy_version=response.policy_version,
-            ),
+                proposed_strategy_id=response.proposed_strategy_id,
+                delivered_strategy_id=response.delivered_strategy_id,
+                policy_type=response.policy_type,
+                policy_provenance=response.policy_provenance,
+                fallback_reason=response.fallback_reason,
+                state_hash=response.state_hash,
+                action_scores=response.action_scores,
+            )
+        result: Update = {
+            "recommendation": recommendation,
             "simulated_services": ["rl"] if response.simulated else [],
         }
+        if remediation := state.get("remediation_input"):
+            result["remediation_input"] = remediation.model_copy(
+                update={"strategy_id": response.delivered_strategy_id}
+            )
+        return result
 
     async def load_report_data(self, state: TutorState) -> Update:
         request = state["report_request"]
@@ -677,6 +737,11 @@ class TutorNodes:
                 illustration = await generator.illustrate(
                     content.image_prompt, seed=seed, audience=_audience(state)
                 )
+                deficiency = _preferences(state).color_vision  # drawn for the declared colour vision
+                if deficiency is not ColorVisionDeficiency.NONE:
+                    illustration = replace(
+                        illustration, png=await asyncio.to_thread(adapt_png, illustration.png, deficiency)
+                    )
                 credit = f"Illustration : IA ({illustration.model}), à vérifier avec ton cours"
             except AdapterError:
                 warnings.append("illustration_unavailable")
@@ -717,7 +782,10 @@ class TutorNodes:
         speed = getattr(_preferences(state), "audio_speed", 1.0) or 1.0
         audience = _audience(state)  # drawing style for the learner's age
         results = await asyncio.gather(
-            *(self._lesson_scene(scene, language, speed, audience) for scene in content.scenes)
+            *(
+                self._lesson_scene(scene, language, speed, audience, _preferences(state).color_vision)
+                for scene in content.scenes
+            )
         )
         scenes = [scene for scene, _, _ in results]
         warnings = []
@@ -782,7 +850,9 @@ class TutorNodes:
             return None, 0
         return assets.register(path).asset_id, duration_ms
 
-    async def _lesson_scene(self, scene, language: str, speed: float, audience: str):
+    async def _lesson_scene(
+        self, scene, language: str, speed: float, audience: str, color_vision=ColorVisionDeficiency.NONE
+    ):
         """One scene's media; returns (view, illustration ok, narration ok)."""
         image_id, image_ok = None, True
         audio_id, duration_ms, words, audio_ok = None, 0, [], True
@@ -799,12 +869,15 @@ class TutorNodes:
                 illustration = await generator.illustrate(
                     scene.image_prompt, seed=seed, audience=audience
                 )
-            except AdapterError:
+            except AdapterError as exc:
+                log.warning("scene illustration failed: %s", exc)
                 image_ok = False
                 return
-            from ..visual import save
+            from ..visual import annotate, save
 
-            path = await asyncio.to_thread(save, illustration.png, lessons_dir)
+            picture = await asyncio.to_thread(adapt_png, illustration.png, color_vision)
+            png = await asyncio.to_thread(annotate, picture, scene.labels, language=language)
+            path = await asyncio.to_thread(save, png, lessons_dir)
             image_id = assets.register(path).asset_id
 
         async def narrate():
@@ -840,7 +913,7 @@ class TutorNodes:
             heading=scene.heading,
             narration=scene.narration,
             image_asset_id=image_id,
-            alt_text=scene.alt_text,
+            alt_text=_with_labels(scene.alt_text, scene.labels if image_id else ()),
             audio_asset_id=audio_id,
             duration_ms=duration_ms,
             word_timestamps=words,
@@ -848,18 +921,21 @@ class TutorNodes:
         return view, image_ok, audio_ok
 
     def _render_visual(self, content, illustration: bytes | None, language: str, credit):
-        from ..visual import compose, save
+        from ..visual import annotate, compose, save
 
         assets = self._deps.adapters.assets
         if assets is None:
             return None
+        if illustration:  # the figure's labels, written by the platform
+            illustration = annotate(illustration, content.labels, language=language)
         png = compose(content, illustration, language=language, credit=credit)
         path = save(png, self._deps.settings.images_dir / "visual_summaries")
         details = "\n".join(f"{p.label} : {p.detail}" for p in content.key_points)
+        named = _label_list(content.labels) if illustration else ""
         return ui.ImageBlock(
             asset_id=assets.register(path).asset_id,
             alt_text=content.alt_text,
-            long_description=f"{content.title}\n{details}"[:2000],
+            long_description="\n".join(filter(None, (content.title, details, named)))[:2000],
         )
 
     # --- audio (Step 7) -----------------------------------------------------------------------
@@ -1053,8 +1129,13 @@ class TutorNodes:
             blocks[at:at] = state.get("image_blocks", [])
         elif workflow is Workflow.EXPERIENCE and not has_fatal_error(state):
             blocks.append(ui.CalloutBlock(tone="info", message_code="no_course_content"))
-        if (rec := state.get("recommendation")) is not None:
-            blocks.append(ui_planner.recommendation_block(rec))
+        plan = state.get("plan")
+        if (rec := state.get("recommendation")) is not None and (
+            plan is None or plan.show_recommendation
+        ):
+            blocks.append(
+                ui_planner.recommendation_block(rec, self._deps.settings.rl_diagnostics)
+            )
 
         if not blocks:
             blocks = [ui.FallbackBlock(reason_code="nothing_to_display")]
@@ -1131,3 +1212,14 @@ class TutorNodes:
         if fallback_used:
             update["issued_questions"] = []
         return update
+
+
+def _label_list(labels) -> str:
+    """The figure's annotations as one sentence, for screen readers (they are drawn on the image)."""
+    names = ", ".join(label.text for label in labels)
+    return f"Annotations : {names}." if names else ""
+
+
+def _with_labels(alt_text: str, labels) -> str:
+    named = _label_list(labels)
+    return f"{alt_text} {named}"[:300] if named else alt_text

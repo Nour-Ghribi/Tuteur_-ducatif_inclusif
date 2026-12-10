@@ -201,6 +201,11 @@ class TestRecommendationGuards:
                     activity_type="quiz",
                     difficulty="hard",
                     topic="not offered",
+                    proposed_strategy_id="A1_simplified_explanation",
+                    delivered_strategy_id="A1_simplified_explanation",
+                    policy_type="linucb",
+                    policy_provenance="simulation_trained",
+                    state_hash="test-state",
                 )
 
         response = await make_service(recommendation=Rogue(**adapter_kwargs)).recommend_next(
