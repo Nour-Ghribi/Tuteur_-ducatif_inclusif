@@ -9,3 +9,5 @@ data/images/
 
 # Cours SOA du jeu de test (PDF du professeur, à demander ; indexer avec tuteur ingest)
 data/raw/soa/
+# RL runtime state (decision ledger, online checkpoint)
+data/rl/

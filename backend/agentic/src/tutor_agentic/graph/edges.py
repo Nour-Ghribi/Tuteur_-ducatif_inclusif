@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..schemas.common import Workflow
+from ..schemas.content import GenerationTask
 from ..state import TutorState, has_fatal_error
 
 ENTRY_BY_WORKFLOW = {
@@ -28,14 +29,20 @@ def after_content(state: TutorState) -> str:
     if has_fatal_error(state):
         return "recover"
     plan = state.get("plan")
-    return "recommend_activity" if plan and plan.needs_recommendation else "attach_images"
+    # A remediation is written AFTER the RL decision (after_evaluation -> recommend_activity ->
+    # generate_content); routing back here would loop forever when the RL service is down.
+    return (
+        "recommend_activity"
+        if plan and plan.needs_recommendation and plan.task is not GenerationTask.REMEDIATION
+        else "attach_images"
+    )
 
 
 def after_evaluation(state: TutorState) -> str:
     if has_fatal_error(state):
         return "recover"
     if state["plan"].task is not None:
-        return "retrieve_context"
+        return "recommend_activity" if state["plan"].needs_recommendation else "retrieve_context"
     return after_content(state)
 
 
@@ -59,4 +66,11 @@ def after_verification(state: TutorState) -> str:
 
 
 def after_recommendation(state: TutorState) -> str:
-    return "recover" if has_fatal_error(state) else "attach_images"
+    if has_fatal_error(state):
+        return "recover"
+    plan = state.get("plan")
+    # Only a remediation is written AFTER the RL decision; for every other workflow the content
+    # already exists (or none is needed) when the recommendation is made.
+    if plan and plan.task is GenerationTask.REMEDIATION:
+        return "retrieve_context" if plan.needs_retrieval else "generate_content"
+    return "attach_images"

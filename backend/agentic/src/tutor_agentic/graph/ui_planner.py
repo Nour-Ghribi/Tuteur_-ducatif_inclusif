@@ -177,14 +177,23 @@ def feedback_block(evaluation: AnswerEvaluation, item: QuizItem) -> ui.QuizFeedb
     )
 
 
-def recommendation_block(rec: RecommendationOutcome) -> ui.RecommendationCardBlock:
+def recommendation_block(
+    rec: RecommendationOutcome, diagnostics: bool = False
+) -> ui.RecommendationCardBlock:
+    """Policy internals (version, scores, fallback reason) leave the server only on request."""
     return ui.RecommendationCardBlock(
         recommendation_id=rec.recommendation_id,
         activity_type=rec.activity_type,
         difficulty=rec.difficulty,
         topic=rec.topic,
         rationale=rec.rationale,
-        source="policy",
+        source="fallback" if rec.policy_type == "rule_based_fallback" else "policy",
+        strategy_id=rec.delivered_strategy_id,
+        policy_version=rec.policy_version if diagnostics else None,
+        policy_type=rec.policy_type,
+        policy_provenance=rec.policy_provenance,
+        fallback_reason=rec.fallback_reason if diagnostics else None,
+        action_scores=rec.action_scores if diagnostics else {},
     )
 
 

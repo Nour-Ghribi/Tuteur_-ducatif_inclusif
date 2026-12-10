@@ -47,8 +47,12 @@ def test_sql_history_matches_the_in_memory_history():
         sql.record("s1", attempt)
         memory.record("s1", attempt)
     for topic, competence in [(None, None), ("t1", "c1"), ("t2", None)]:
-        assert sql.snapshot("s1", topic=topic, competence=competence) == memory.snapshot(
-            "s1", topic=topic, competence=competence
+        got = sql.snapshot("s1", topic=topic, competence=competence)
+        want = memory.snapshot("s1", topic=topic, competence=competence)
+        # SQLite stores timestamps at microsecond precision: compare that field approximately.
+        assert abs(got.last_attempt_at - want.last_attempt_at) < 1e-3
+        assert got.model_copy(update={"last_attempt_at": None}) == want.model_copy(
+            update={"last_attempt_at": None}
         )
     assert sql.wrong_on_competence("s1", "c1") == memory.wrong_on_competence("s1", "c1") == 1
     assert sql.snapshot("someone-else", topic=None, competence=None).attempts_total == 0
@@ -61,6 +65,11 @@ def test_sql_issued_items_are_per_owner_and_expire():
         activity_type=next(iter(ActivityType)),
         difficulty=next(iter(Difficulty)),
         topic="t",
+        proposed_strategy_id="A1_simplified_explanation",
+        delivered_strategy_id="A1_simplified_explanation",
+        policy_type="linucb",
+        policy_provenance="simulation_trained",
+        state_hash="test-state",
     )
     store.put_recommendation("s1", rec)
     assert store.get_recommendation("r1", "s1") == rec

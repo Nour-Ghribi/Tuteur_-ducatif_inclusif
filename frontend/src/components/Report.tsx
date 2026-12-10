@@ -90,6 +90,21 @@ export function RecommendationCard({ block }: { block: BlockOf<"recommendation_c
       </p>
       {block.rationale && <p className="muted">{block.rationale}</p>}
       {block.source === "fallback" && <p className="muted">{t("rec.fallback")}</p>}
+      {import.meta.env.VITE_RL_DIAGNOSTICS === "true" && (
+        <details>
+          <summary>Diagnostic RL</summary>
+          <dl>
+            <dt>Stratégie</dt><dd>{block.strategy_id ?? "—"}</dd>
+            <dt>Politique</dt><dd>{block.policy_type ?? "—"}</dd>
+            <dt>Version</dt><dd>{block.policy_version ?? "—"}</dd>
+            <dt>Provenance</dt><dd>{block.policy_provenance ?? "—"}</dd>
+            {block.fallback_reason && <><dt>Fallback</dt><dd>{block.fallback_reason}</dd></>}
+          </dl>
+          {Object.keys(block.action_scores).length > 0 && (
+            <pre>{JSON.stringify(block.action_scores, null, 2)}</pre>
+          )}
+        </details>
+      )}
       <div className="row">
         <button type="button" onClick={() => report(true)} disabled={!actions || state === "sending" || state === "done"}>
           {t("rec.done")}

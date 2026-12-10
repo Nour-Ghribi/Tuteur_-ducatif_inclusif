@@ -1,0 +1,237 @@
+{
+  "synthetic": true,
+  "notice": "Hypothetical simulator only; no EdNet or real-student intervention effects.",
+  "checkpoint": "models\\linucb_demo_v1.json",
+  "contexts_per_seed": 2000,
+  "seeds_fixed_before_execution": [
+    3101,
+    3102,
+    3103,
+    3104,
+    3105
+  ],
+  "policies_excluded": {
+    "epsilon_greedy": "No validated 19D platform checkpoint/implementation.",
+    "neural_linucb": "Historical 118D research contract is incompatible.",
+    "fug": "Historical 118D research contract is incompatible."
+  },
+  "protocol": {
+    "linucb_selection": "greedy (explore=False) on the frozen checkpoint",
+    "training_seeds": [
+      20261120,
+      20261220
+    ],
+    "evaluation_seeds_disjoint_from_training": true,
+    "same_contexts_for_all_policies_within_a_seed": true,
+    "limitation": "Same hypothetical simulator family as the checkpoint training: in-distribution, optimistic, and not evidence on real learners."
+  },
+  "runs": [
+    {
+      "seed": 3101,
+      "policy": "linucb",
+      "expected_reward": 0.5778604931449429,
+      "observed_synthetic_recovery_rate": 0.605,
+      "mean_regret": 0.025905593347137483,
+      "inference_latency_us_per_context": 39.57549999904586
+    },
+    {
+      "seed": 3101,
+      "policy": "rule_based",
+      "expected_reward": 0.5613802183940484,
+      "observed_synthetic_recovery_rate": 0.6005,
+      "mean_regret": 0.04238586809803196,
+      "inference_latency_us_per_context": null
+    },
+    {
+      "seed": 3101,
+      "policy": "random",
+      "expected_reward": 0.5133817904503484,
+      "observed_synthetic_recovery_rate": 0.5435,
+      "mean_regret": 0.090384296041732,
+      "inference_latency_us_per_context": null
+    },
+    {
+      "seed": 3102,
+      "policy": "linucb",
+      "expected_reward": 0.5775508338286625,
+      "observed_synthetic_recovery_rate": 0.6085,
+      "mean_regret": 0.025796950522445593,
+      "inference_latency_us_per_context": 37.75769999992917
+    },
+    {
+      "seed": 3102,
+      "policy": "rule_based",
+      "expected_reward": 0.5608840676145315,
+      "observed_synthetic_recovery_rate": 0.593,
+      "mean_regret": 0.04246371673657659,
+      "inference_latency_us_per_context": null
+    },
+    {
+      "seed": 3102,
+      "policy": "random",
+      "expected_reward": 0.5091675965167346,
+      "observed_synthetic_recovery_rate": 0.5295,
+      "mean_regret": 0.09418018783437335,
+      "inference_latency_us_per_context": null
+    },
+    {
+      "seed": 3103,
+      "policy": "linucb",
+      "expected_reward": 0.5792072473619918,
+      "observed_synthetic_recovery_rate": 0.612,
+      "mean_regret": 0.024948482323118915,
+      "inference_latency_us_per_context": 36.95829999924172
+    },
+    {
+      "seed": 3103,
+      "policy": "rule_based",
+      "expected_reward": 0.5621876193016355,
+      "observed_synthetic_recovery_rate": 0.591,
+      "mean_regret": 0.04196811038347511,
+      "inference_latency_us_per_context": null
+    },
+    {
+      "seed": 3103,
+      "policy": "random",
+      "expected_reward": 0.5109627341312083,
+      "observed_synthetic_recovery_rate": 0.5495,
+      "mean_regret": 0.09319299555390244,
+      "inference_latency_us_per_context": null
+    },
+    {
+      "seed": 3104,
+      "policy": "linucb",
+      "expected_reward": 0.5817538919343624,
+      "observed_synthetic_recovery_rate": 0.616,
+      "mean_regret": 0.024351238132457157,
+      "inference_latency_us_per_context": 36.83115000058024
+    },
+    {
+      "seed": 3104,
+      "policy": "rule_based",
+      "expected_reward": 0.5632083836231677,
+      "observed_synthetic_recovery_rate": 0.6005,
+      "mean_regret": 0.04289674644365182,
+      "inference_latency_us_per_context": null
+    },
+    {
+      "seed": 3104,
+      "policy": "random",
+      "expected_reward": 0.5145670977568089,
+      "observed_synthetic_recovery_rate": 0.542,
+      "mean_regret": 0.09153803231001063,
+      "inference_latency_us_per_context": null
+    },
+    {
+      "seed": 3105,
+      "policy": "linucb",
+      "expected_reward": 0.5774788603645697,
+      "observed_synthetic_recovery_rate": 0.604,
+      "mean_regret": 0.025745823541298247,
+      "inference_latency_us_per_context": 36.95840000000317
+    },
+    {
+      "seed": 3105,
+      "policy": "rule_based",
+      "expected_reward": 0.5611727658024674,
+      "observed_synthetic_recovery_rate": 0.5815,
+      "mean_regret": 0.04205191810340055,
+      "inference_latency_us_per_context": null
+    },
+    {
+      "seed": 3105,
+      "policy": "random",
+      "expected_reward": 0.5119049538241632,
+      "observed_synthetic_recovery_rate": 0.5525,
+      "mean_regret": 0.09131973008170478,
+      "inference_latency_us_per_context": null
+    }
+  ],
+  "summary": {
+    "linucb": {
+      "expected_reward": {
+        "mean": 0.578770265326906,
+        "ci95_student_t_across_seeds": [
+          0.576525700969727,
+          0.581014829684085
+        ]
+      },
+      "observed_synthetic_recovery_rate": {
+        "mean": 0.6091,
+        "ci95_student_t_across_seeds": [
+          0.6029175544515135,
+          0.6152824455484864
+        ]
+      },
+      "mean_regret": {
+        "mean": 0.025349617573291478,
+        "ci95_student_t_across_seeds": [
+          0.024511314753504702,
+          0.026187920393078254
+        ]
+      }
+    },
+    "rule_based": {
+      "expected_reward": {
+        "mean": 0.5617666109471701,
+        "ci95_student_t_across_seeds": [
+          0.5605992393288652,
+          0.5629339825654749
+        ]
+      },
+      "observed_synthetic_recovery_rate": {
+        "mean": 0.5932999999999999,
+        "ci95_student_t_across_seeds": [
+          0.5835187845826809,
+          0.603081215417319
+        ]
+      },
+      "mean_regret": {
+        "mean": 0.04235327195302721,
+        "ci95_student_t_across_seeds": [
+          0.041893850805778246,
+          0.042812693100276175
+        ]
+      }
+    },
+    "random": {
+      "expected_reward": {
+        "mean": 0.5119968345358527,
+        "ci95_student_t_across_seeds": [
+          0.5093922164295381,
+          0.5146014526421672
+        ]
+      },
+      "observed_synthetic_recovery_rate": {
+        "mean": 0.5434000000000001,
+        "ci95_student_t_across_seeds": [
+          0.5323795946644418,
+          0.5544204053355584
+        ]
+      },
+      "mean_regret": {
+        "mean": 0.09212304836434464,
+        "ci95_student_t_across_seeds": [
+          0.09022119118596335,
+          0.09402490554272593
+        ]
+      }
+    }
+  },
+  "paired_differences_across_seeds": {
+    "linucb_minus_rule_based_expected_reward": {
+      "mean": 0.017003654379735767,
+      "ci95_student_t_across_seeds": [
+        0.015884341320987934,
+        0.0181229674384836
+      ]
+    },
+    "linucb_minus_random_expected_reward": {
+      "mean": 0.0667734307910532,
+      "ci95_student_t_across_seeds": [
+        0.06465646318946376,
+        0.06889039839264265
+      ]
+    }
+  }
+}

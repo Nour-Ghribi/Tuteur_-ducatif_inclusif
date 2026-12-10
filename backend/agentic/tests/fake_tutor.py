@@ -10,6 +10,7 @@ import re
 from types import SimpleNamespace
 from typing import Any
 
+from tuteur.adaptive.models import SimplifiedExplanation
 from tuteur.schemas import Answer, Quiz, QuizItem, Remediation
 
 CORPUS = [
@@ -113,6 +114,24 @@ CANNED_LLM = {
             "difficulty": "facile",
             "competence": "Pigments",
             "source_pages": [1],  # the page of the passages found for this error
+        },
+    },
+    "SimplifiedExplanation": {
+        "strategy_id": "A1_simplified_explanation",
+        "diagnostic": "Confusion possible entre les pigments.",
+        "competence": "photosynthèse chlorophylle dioxygène lumière",
+        "source_pages": [1],
+        "explanation": "La chlorophylle capte la lumière.",
+        "key_points": ["La lumière fournit l'énergie."],
+        "retry_question": {
+            "type": "vrai_faux",
+            "question": "La chlorophylle participe-t-elle à la capture de lumière ?",
+            "choices": ["Vrai", "Faux"],
+            "answer": "Vrai",
+            "explanation": "La chlorophylle est un pigment photosynthétique.",
+            "difficulty": "facile",
+            "competence": "photosynthèse chlorophylle dioxygène lumière",
+            "source_pages": [1],
         },
     },
 }
@@ -292,6 +311,54 @@ class FakeTutor:
                 explanation=f"Cours p.{page}",
                 difficulty="facile",
                 competence="Respiration",
+                source_pages=[page],
+            ),
+        )
+
+    def adaptive_remediate(
+        self,
+        *,
+        strategy_id,
+        question,
+        student_answer,
+        correct_answer,
+        competence,
+        history=None,
+        reading_level="standard",
+        language="fr",
+        school_level="middle",
+        needs=(),
+    ):
+        self.calls.append(
+            (
+                "adaptive_remediate",
+                {
+                    "strategy_id": strategy_id,
+                    "question": question,
+                    "student_answer": student_answer,
+                    "correct_answer": correct_answer,
+                    "history": history,
+                },
+            )
+        )
+        self._maybe_fail()
+        hits = self.store.search(f"{question} {correct_answer} {competence}")
+        page = hits[0].metadata["page"] if hits else 1
+        return SimplifiedExplanation(
+            strategy_id="A1_simplified_explanation",
+            diagnostic="Tu as peut-être confondu photosynthèse et respiration.",
+            competence=competence,
+            source_pages=[page],
+            explanation="La photosynthèse rejette du dioxygène.",
+            key_points=["Le dioxygène est un produit."],
+            retry_question=QuizItem(
+                type="vrai_faux",
+                question="Le dioxygène peut-il être produit par la photosynthèse ?",
+                choices=["Vrai", "Faux"],
+                answer="Vrai",
+                explanation=f"Cours p.{page}",
+                difficulty="facile",
+                competence=competence,
                 source_pages=[page],
             ),
         )

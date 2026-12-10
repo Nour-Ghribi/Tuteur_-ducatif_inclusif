@@ -44,6 +44,9 @@ class WorkflowPlan(BaseModel):
     retrieval_query: str
     needs_retrieval: bool = True
     needs_recommendation: bool = False
+    # False when the learner opted out of a recommendation card while the RL decision still has
+    # to run (a remediation is written with the strategy it selects).
+    show_recommendation: bool = True
     n_items: int | None = Field(None, ge=1, le=20)
     difficulty: Difficulty | None = None
 
@@ -55,6 +58,10 @@ class IssuedQuestion(BaseModel):
     owner_ref: str
     course_id: str
     topic: str
+    # Set only on the retry question of an RL-chosen remediation: answering it is the single
+    # observed recovery attempt that becomes the reward of that recommendation.
+    recovery_for_recommendation_id: str | None = None
+    recovery_strategy_id: str | None = None
 
 
 class GenerationOutcome(BaseModel):
@@ -80,6 +87,13 @@ class RecommendationOutcome(BaseModel):
     topic: str
     rationale: str | None = None
     policy_version: str | None = None
+    proposed_strategy_id: str
+    delivered_strategy_id: str
+    policy_type: str
+    policy_provenance: str
+    fallback_reason: str | None = None
+    state_hash: str
+    action_scores: dict[str, float] = Field(default_factory=dict)
 
 
 class TutorState(TypedDict, total=False):

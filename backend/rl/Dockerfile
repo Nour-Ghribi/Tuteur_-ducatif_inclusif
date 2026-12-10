@@ -4,15 +4,16 @@ WORKDIR /app
 
 # Install RL service dependencies
 COPY backend/rl/pyproject.toml /app/backend/rl/pyproject.toml
-RUN pip install --no-cache-dir fastapi uvicorn pydantic numpy
+RUN pip install --no-cache-dir fastapi uvicorn pydantic numpy prometheus-client
 
 # Install tuteur library (for LinUCB policy, optional)
 COPY src/ /app/src/
 COPY pyproject.toml /app/pyproject.toml
-RUN pip install --no-cache-dir -e /app || true
+RUN pip install --no-cache-dir -e /app
 
 # Copy RL service source
 COPY backend/rl/ /app/backend/rl/
+COPY models/ /app/models/
 
 ENV PYTHONPATH=/app
 
