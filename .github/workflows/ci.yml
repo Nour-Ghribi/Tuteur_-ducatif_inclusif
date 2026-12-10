@@ -108,6 +108,7 @@ jobs:
           pip install -e .
           pip install -e "backend/rl[dev]"
           pip install -e backend/agentic  # service <-> agentic contract test
+          pip install "ruff==0.14.1"  # same pinned version as requirements.txt
       - name: Ruff - RL
         run: python -m ruff check backend/rl src/tuteur/adaptive/policy.py src/tuteur/adaptive/models.py src/tuteur/adaptive/state.py src/tuteur/adaptive/synthetic.py
       - name: Pytest - RL
