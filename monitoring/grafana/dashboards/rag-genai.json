@@ -1,0 +1,11 @@
+{
+  "title": "Tuteur - RAG and GenAI",
+  "uid": "tuteur-rag-genai",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {"type":"timeseries","title":"RAG and GenAI adapter latency","id":1,"gridPos":{"h":9,"w":24,"x":0,"y":0},"targets":[{"expr":"histogram_quantile(0.95, sum by (le, service) (rate(tutor_adapter_duration_seconds_bucket{service=~\"rag|genai\"}[5m])))","legendFormat":"{{service}} p95"}]},
+    {"type":"timeseries","title":"Adapter failures","id":2,"gridPos":{"h":9,"w":24,"x":0,"y":9},"targets":[{"expr":"sum by (service, outcome) (rate(tutor_adapter_calls_total{service=~\"rag|genai\",outcome!=\"success\"}[5m]))","legendFormat":"{{service}} {{outcome}}"}]}
+  ]
+}

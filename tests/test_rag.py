@@ -14,6 +14,8 @@ from tuteur.ingestion import load_document
 from tuteur.llm import LLM
 from tuteur.vectorstore import VectorStore
 
+pytestmark = pytest.mark.real_models
+
 COURS = Path(__file__).parents[1] / "data" / "raw" / "photosynthese.md"
 
 

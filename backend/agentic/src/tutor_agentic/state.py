@@ -10,6 +10,7 @@ import operator
 from typing import Annotated, Literal, TypedDict
 
 from pydantic import BaseModel, Field
+from tuteur.adaptive.models import RemediationDecision
 
 from .history import HistorySnapshot
 from .integrations.contracts import (
@@ -97,6 +98,7 @@ class TutorState(TypedDict, total=False):
     history: HistorySnapshot
     evidence_count: int  # wrong answers on this competence, including the current one
     remediation_input: RemediationInput
+    remediation_decision: RemediationDecision | None
 
     # --- decisions and intermediate results ---
     intent: IntentDecision

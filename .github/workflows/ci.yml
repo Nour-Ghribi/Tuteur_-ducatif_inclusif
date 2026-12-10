@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_real_models:
+        description: Download E5 and run the real local-model tests
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python quality and deterministic tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install unified packages
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,mlops]" -e ./backend/agentic
+      - name: Ruff
+        run: python -m ruff check app src backend/agentic/src tests orchestration
+      - name: Pytest (no model download or cloud service)
+        env:
+          TUTOR_ADAPTIVE_ENABLED: "false"
+          TUTOR_PERSISTENCE_ENABLED: "false"
+        run: python -m pytest -q -m "not real_models"
+      - name: Dependency consistency
+        run: python -m pip check
+
+  frontend:
+    name: Frontend contract, unit tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  compose-smoke:
+    name: Docker builds, Compose contract and mock smoke test
+    needs: [python, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validate all profiles
+        run: |
+          docker compose --profile demo config --quiet
+          docker compose --profile local-ai config --quiet
+          docker compose --profile full config --quiet
+      - name: Build backend and frontend
+        run: docker compose --profile demo build api-demo frontend-demo
+      - name: Start deterministic demo
+        run: docker compose --profile demo up -d --no-build
+      - name: API and frontend smoke checks
+        run: |
+          for attempt in {1..30}; do curl -fsS http://localhost:8000/health && break; sleep 2; done
+          curl -fsS http://localhost:8000/ready | grep '"using_mocks":true'
+          curl -fsS http://localhost:5173/ >/dev/null
+          curl -fsS http://localhost:8000/metrics | grep http_requests_total
+      - if: always()
+        run: docker compose --profile demo down
+
+  real-models:
+    name: Opt-in real embedding tests
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_real_models }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -e ".[dev]" -e ./backend/agentic
+      - run: python -m pytest -q -m real_models

@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     search_mode: str = "hybride"
     hybrid_pool: int = 20  # candidats pris dans chaque classement avant fusion
 
+    # Adaptive remediation. The bundled checkpoint is explicitly synthetic-trained.
+    adaptive_db_path: Path = Path("data/adaptive_tutor.sqlite3")
+    adaptive_policy_checkpoint: Path = Path("models/linucb_demo_v1.json")
+
 
 @lru_cache
 def get_settings() -> Settings:

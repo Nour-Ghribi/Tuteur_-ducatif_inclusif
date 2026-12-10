@@ -164,6 +164,9 @@ export const UIMeta = z.object({
   warnings: z.array(z.string()).default([]),
   prompt_version: z.string().nullish(),
   model_id: z.string().nullish(),
+  remediation_strategy: z.string().nullish(),
+  policy_version: z.string().nullish(),
+  policy_provenance: z.enum(["simulation_trained", "rule_based_fallback"]).nullish(),
 });
 export type UIMeta = z.infer<typeof UIMeta>;
 

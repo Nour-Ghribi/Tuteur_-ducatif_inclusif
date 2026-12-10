@@ -21,8 +21,16 @@ class Tutor:
         self.store = store or VectorStore()
         self.llm = llm or LLM()
 
-    def ask(self, question: str, reading_level: str = "standard", k: int | None = None) -> Answer:
-        results = self.store.search(question, k=k)
+    def ask(
+        self,
+        question: str,
+        reading_level: str = "standard",
+        k: int | None = None,
+        course_id: str | None = None,
+    ) -> Answer:
+        results = self.store.search(
+            question, k=k, where={"doc_id": course_id} if course_id else None
+        )
         prompt = load_prompt("answer")
         context = format_context(results, prompt.context_format)
         system, user = prompt.render(reading_level, context=context, question=question)
@@ -50,12 +58,17 @@ class Tutor:
         difficulty: Difficulty = "moyen",
         types: tuple[str, ...] = ("qcm", "vrai_faux", "flashcard"),
         reading_level: str = "standard",
+        course_id: str | None = None,
     ) -> Quiz:
         """Quiz sur un thème (recherche sémantique) ou sur des pages précises d'un document (chapitre)."""
         if doc_id and pages:
             results = self.store.get_pages(doc_id, pages)
         elif topic:
-            results = self.store.search(topic, k=max(self.store.settings.top_k, n))
+            results = self.store.search(
+                topic,
+                k=max(self.store.settings.top_k, n),
+                where={"doc_id": course_id} if course_id else None,
+            )
         else:
             raise ValueError("Préciser `topic` ou (`doc_id` et `pages`).")
         if not results:
@@ -78,8 +91,12 @@ class Tutor:
         correct_answer: str,
         history: list[str] | None = None,
         reading_level: str = "standard",
+        course_id: str | None = None,
     ) -> Remediation:
-        results = self.store.search(f"{question} {correct_answer}")
+        results = self.store.search(
+            f"{question} {correct_answer}",
+            where={"doc_id": course_id} if course_id else None,
+        )
         prompt = load_prompt("remediation")
         system, user = prompt.render(
             reading_level,
@@ -90,3 +107,63 @@ class Tutor:
             history="; ".join(history) if history else "aucune",
         )
         return self.llm.structured(system, user, Remediation)
+
+    def adaptive_remediate(
+        self,
+        *,
+        strategy_id: str,
+        question: str,
+        student_answer: str,
+        correct_answer: str,
+        competence: str,
+        history: list[str] | None = None,
+        reading_level: str = "standard",
+        course_id: str | None = None,
+    ):
+        """Generate a grounded A0-A4 remediation selected by the adaptive policy."""
+        from tuteur.adaptive.models import (
+            ACTION_IDS,
+            REMEDIATION_SCHEMAS,
+            GuidedHint,
+            normalize_skill_label,
+        )
+
+        if strategy_id not in ACTION_IDS:
+            raise ValueError(f"Unknown remediation strategy: {strategy_id}")
+        results = self.store.search(
+            f"{question} {correct_answer} {competence}",
+            where={"doc_id": course_id} if course_id else None,
+        )
+        if not results:
+            raise ValueError("No retrieved course passage is available for remediation")
+        prompt = load_prompt(f"remediation_{strategy_id[:2].lower()}")
+        system, user = prompt.render(
+            reading_level,
+            context=format_context(results, prompt.context_format),
+            question=question,
+            student_answer=student_answer,
+            correct_answer=correct_answer,
+            competence=competence,
+            history="; ".join(history) if history else "aucune",
+        )
+        output = self.llm.structured(system, user, REMEDIATION_SCHEMAS[strategy_id])
+        allowed_pages = {int(result.metadata["page"]) for result in results}
+        if not set(output.source_pages) <= allowed_pages:
+            raise ValueError("Remediation cited a page outside retrieved course passages")
+        if normalize_skill_label(output.competence) != normalize_skill_label(competence):
+            raise ValueError("Follow-up competence differs from the failed question skill")
+        if normalize_skill_label(output.retry_question.competence) != normalize_skill_label(competence):
+            raise ValueError("Follow-up question does not preserve the stable skill")
+
+        def normalized(value: str) -> str:
+            return " ".join(value.casefold().split()).strip(" .?!")
+
+        if normalized(output.retry_question.question) == normalized(question):
+            raise ValueError("Follow-up question must differ from the failed question")
+        if output.retry_question.type not in {"qcm", "vrai_faux"}:
+            raise ValueError("Follow-up must be deterministically gradable")
+        if isinstance(output, GuidedHint):
+            answer = normalized(correct_answer)
+            if len(answer) >= 3 and answer in normalized(f"{output.hint} {output.guiding_question}"):
+                raise ValueError("Guided hint appears to disclose the complete answer")
+        return output

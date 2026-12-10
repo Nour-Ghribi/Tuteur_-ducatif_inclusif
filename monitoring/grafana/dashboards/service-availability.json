@@ -1,0 +1,11 @@
+{
+  "title": "Tuteur - Service availability",
+  "uid": "tuteur-services",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {"type":"stat","title":"Prometheus targets up","id":1,"gridPos":{"h":8,"w":24,"x":0,"y":0},"targets":[{"expr":"up","legendFormat":"{{job}} {{instance}}"}]},
+    {"type":"timeseries","title":"HTTP error rate","id":2,"gridPos":{"h":10,"w":24,"x":0,"y":8},"targets":[{"expr":"sum(rate(http_requests_total{status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_requests_total[5m])), 0.001)","legendFormat":"5xx ratio"}]}
+  ]
+}

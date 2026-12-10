@@ -1,0 +1,295 @@
+x-api: &api
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: tuteur-inclusif-api:local
+  environment: &api-env
+    TUTOR_ENVIRONMENT: development
+    TUTOR_DEV_AUTH_TOKENS: '{"student-local-development-token":{"subject_ref":"student-demo","role":"student"},"teacher-local-development-token":{"subject_ref":"teacher-demo","role":"teacher","class_ids":["class-demo-a"]}}'
+    CHROMA_DIR: /app/data/chroma
+    ADAPTIVE_DB_PATH: /app/data/app/adaptive_tutor.sqlite3
+    TUTOR_ADAPTIVE_DB_PATH: /app/data/app/adaptive_tutor.sqlite3
+    TUTOR_ADAPTIVE_POLICY_CHECKPOINT: /app/models/linucb_demo_v1.json
+    TUTOR_APPLICATION_DB_PATH: /app/data/app/tutor.sqlite3
+    TUTOR_PERSISTENCE_ENABLED: "true"
+    ADAPTIVE_POLICY_CHECKPOINT: /app/models/linucb_demo_v1.json
+    TUTOR_ADAPTIVE_ENABLED: "true"
+    VALIDATION_MANIFEST_PATH: /app/shared/registry/validation/latest.json
+    HF_HOME: /app/data/model-cache
+    IMAGES_DIR: /app/data/images
+    TUTOR_IMAGES_DIR: /app/data/images
+    TUTOR_ADAPTED_IMAGES_DIR: /app/data/images-adapted
+    MLFLOW_TRACKING_URI: http://mlflow:5000
+    OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel-collector:4318/v1/traces
+  volumes:
+    - chroma_data:/app/data/chroma
+    - app_data:/app/data/app
+    - model_cache:/app/data/model-cache
+    - images_data:/app/data/images
+    - adapted_images_data:/app/data/images-adapted
+    - rl_checkpoints:/app/data/rl-checkpoints
+    - pipeline_artifacts:/app/shared
+    - ./orchestration/shared/inputs:/app/shared/inputs:ro
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 15s
+  restart: unless-stopped
+
+x-frontend: &frontend
+  build:
+    context: ./frontend
+    dockerfile: Dockerfile
+  image: tuteur-inclusif-frontend:local
+  healthcheck:
+    test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1/"]
+    interval: 10s
+    timeout: 3s
+    retries: 6
+  restart: unless-stopped
+
+x-airflow: &airflow
+  build:
+    context: .
+    dockerfile: orchestration/Dockerfile
+  image: tuteur-inclusif-airflow:3.3.2
+  profiles: ["full"]
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:-airflow}@airflow-postgres/airflow
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:-local-only-change-me}
+    AIRFLOW__METRICS__STATSD_ON: "true"
+    AIRFLOW__METRICS__STATSD_HOST: airflow-statsd
+    MLFLOW_TRACKING_URI: http://mlflow:5000
+    PIPELINE_SHARED_DIR: /opt/airflow/shared
+    CHROMA_DIR: /opt/airflow/shared/chroma
+    LLM_BASE_URL: http://ollama:11434/v1
+    LLM_MODEL: ${LLM_MODEL:-qwen2.5:1.5b}
+    LLM_API_KEY: ollama
+    HF_HOME: /opt/airflow/model-cache
+    PYTHONPATH: /opt/airflow:/opt/tuteur/src
+  volumes:
+    - ./orchestration/dags:/opt/airflow/dags:ro
+    - ./orchestration/tuteur_pipelines:/opt/airflow/tuteur_pipelines:ro
+    - ./src:/opt/tuteur/src:ro
+    - ./models:/opt/tuteur/models:ro
+    - ./configs:/opt/tuteur/configs:ro
+    - pipeline_artifacts:/opt/airflow/shared
+    - chroma_data:/opt/airflow/shared/chroma
+    - model_cache:/opt/airflow/model-cache
+    - ./orchestration/shared/inputs:/opt/airflow/shared/inputs:ro
+    - airflow_logs:/opt/airflow/logs
+  user: "${AIRFLOW_UID:-50000}:0"
+
+services:
+  api-demo:
+    <<: *api
+    profiles: ["demo"]
+    environment:
+      <<: *api-env
+      TUTOR_GENAI_BACKEND: mock
+      TUTOR_ALLOW_MOCKS: "true"
+      OTEL_TRACES_ENABLED: "false"
+    networks:
+      default:
+        aliases: [backend]
+    ports: ["${API_PORT:-8000}:8000"]
+
+  frontend-demo:
+    <<: *frontend
+    profiles: ["demo"]
+    depends_on:
+      api-demo:
+        condition: service_healthy
+    ports: ["${FRONTEND_PORT:-5173}:80"]
+
+  api-local-ai:
+    <<: *api
+    profiles: ["local-ai", "full"]
+    environment:
+      <<: *api-env
+      TUTOR_GENAI_BACKEND: tuteur
+      TUTOR_ALLOW_MOCKS: "true"
+      LLM_BASE_URL: http://ollama:11434/v1
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:1.5b}
+      LLM_API_KEY: ollama
+      OTEL_TRACES_ENABLED: ${OTEL_TRACES_ENABLED:-false}
+      OTEL_TRACES_EXPORTER: otlp
+    networks:
+      default:
+        aliases: [backend]
+    ports: ["${API_PORT:-8000}:8000"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  frontend-local-ai:
+    <<: *frontend
+    profiles: ["local-ai", "full"]
+    depends_on:
+      api-local-ai:
+        condition: service_healthy
+    ports: ["${FRONTEND_PORT:-5173}:80"]
+
+  ollama:
+    image: ollama/ollama:0.12.6
+    profiles: ["local-ai", "full"]
+    volumes:
+      - ollama_data:/root/.ollama
+    ports: ["${OLLAMA_PORT:-11434}:11434"]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  mlflow:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tuteur-inclusif-api:local
+    profiles: ["observability", "full"]
+    command: ["mlflow", "server", "--host", "0.0.0.0", "--port", "5000", "--backend-store-uri", "sqlite:////mlflow/data/mlflow.db", "--artifacts-destination", "file:///mlflow/artifacts", "--allowed-hosts", "mlflow:5000,localhost:5000,127.0.0.1:5000"]
+    volumes:
+      - mlflow_data:/mlflow/data
+      - mlflow_artifacts:/mlflow/artifacts
+    ports: ["${MLFLOW_PORT:-5000}:5000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+
+  prometheus:
+    image: prom/prometheus:v3.7.3
+    profiles: ["observability", "full"]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=7d"]
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports: ["${PROMETHEUS_PORT:-9090}:9090"]
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:9090/-/healthy"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  grafana:
+    image: grafana/grafana:12.2.1
+    profiles: ["observability", "full"]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["${GRAFANA_PORT:-3000}:3000"]
+    depends_on: [prometheus]
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.138.0
+    profiles: ["observability", "full"]
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./monitoring/opentelemetry/collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    ports: ["4317:4317", "4318:4318", "13133:13133"]
+
+  evidently-report:
+    build:
+      context: .
+      dockerfile: monitoring/evidently/Dockerfile
+    profiles: ["observability", "full"]
+    volumes:
+      - ./monitoring/evidently:/workspace/monitoring/evidently
+
+  airflow-postgres:
+    image: postgres:16
+    profiles: ["full"]
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:-airflow}
+      POSTGRES_DB: airflow
+    volumes: ["airflow_postgres_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow -d airflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  airflow-init:
+    <<: *airflow
+    user: "0:0"
+    entrypoint: /bin/bash
+    command: ["-c", "/entrypoint airflow version"]
+    environment:
+      <<: *airflow-env
+      _AIRFLOW_DB_MIGRATE: "true"
+      _AIRFLOW_WWW_USER_CREATE: "true"
+      _AIRFLOW_WWW_USER_USERNAME: ${AIRFLOW_ADMIN_USER:-airflow}
+      _AIRFLOW_WWW_USER_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-airflow}
+    depends_on:
+      airflow-postgres:
+        condition: service_healthy
+
+  airflow-api-server:
+    <<: *airflow
+    command: api-server
+    ports: ["${AIRFLOW_PORT:-8080}:8080"]
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://127.0.0.1:8080/api/v2/monitor/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 12
+
+  airflow-scheduler:
+    <<: *airflow
+    command: scheduler
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-dag-processor:
+    <<: *airflow
+    command: dag-processor
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-statsd:
+    image: prom/statsd-exporter:v0.28.0
+    profiles: ["full"]
+    command: ["--statsd.listen-udp=:9125", "--web.listen-address=:9102", "--statsd.mapping-config=/etc/statsd-exporter/mappings.yml"]
+    volumes:
+      - ./orchestration/statsd-exporter.yml:/etc/statsd-exporter/mappings.yml:ro
+
+volumes:
+  app_data:
+  chroma_data:
+  model_cache:
+  images_data:
+  adapted_images_data:
+  rl_checkpoints:
+  pipeline_artifacts:
+  ollama_data:
+  mlflow_data:
+  mlflow_artifacts:
+  prometheus_data:
+  grafana_data:
+  airflow_postgres_data:
+  airflow_logs:

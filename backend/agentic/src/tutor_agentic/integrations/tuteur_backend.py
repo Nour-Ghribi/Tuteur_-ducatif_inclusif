@@ -134,6 +134,7 @@ class TuteurGenerationAdapter(_TuteurAdapter):
         if task is GenerationTask.QUIZ:
             quiz = tutor.quiz(
                 topic=request.topic,
+                course_id=request.course_id,
                 n=request.n_items or 5,
                 difficulty=difficulty,
                 types=("qcm", "vrai_faux"),
@@ -145,6 +146,7 @@ class TuteurGenerationAdapter(_TuteurAdapter):
         elif task is GenerationTask.FLASHCARDS:
             quiz = tutor.quiz(
                 topic=request.topic,
+                course_id=request.course_id,
                 n=request.n_items or 8,
                 difficulty=difficulty,
                 types=("flashcard",),
@@ -154,7 +156,9 @@ class TuteurGenerationAdapter(_TuteurAdapter):
             pages = sorted({p for i in quiz.items for p in i.source_pages})
         elif task is GenerationTask.EXPLANATION:
             answer = tutor.ask(
-                question_for(request.topic, request.learner_request), reading_level=level
+                question_for(request.topic, request.learner_request),
+                reading_level=level,
+                course_id=request.course_id,
             )
             paragraphs = [p.strip() for p in answer.text.split("\n\n") if p.strip()] or [
                 answer.text.strip()
@@ -169,19 +173,43 @@ class TuteurGenerationAdapter(_TuteurAdapter):
             )
         elif task is GenerationTask.REMEDIATION and request.remediation:
             r = request.remediation
-            rem = tutor.remediate(
-                r.question,
-                r.student_answer,
-                r.correct_answer,
-                history=r.history or None,
-                reading_level=level,
-            )
+            if request.remediation_strategy_id:
+                rem = tutor.adaptive_remediate(
+                    strategy_id=request.remediation_strategy_id,
+                    question=r.question,
+                    student_answer=r.student_answer,
+                    correct_answer=r.correct_answer,
+                    competence=r.competence or request.topic,
+                    history=r.history or None,
+                    reading_level=level,
+                    course_id=request.course_id,
+                )
+                details = []
+                for field in ("hint", "guiding_question", "explanation", "summary", "common_error", "conclusion"):
+                    value = getattr(rem, field, None)
+                    if value:
+                        details.append(str(value))
+                details.extend(getattr(rem, "key_points", []) or [])
+                details.extend(getattr(rem, "steps", []) or [])
+                explanation = "\n\n".join(details) or rem.diagnostic
+                exercise_item = rem.retry_question
+            else:
+                rem = tutor.remediate(
+                    r.question,
+                    r.student_answer,
+                    r.correct_answer,
+                    history=r.history or None,
+                    reading_level=level,
+                    course_id=request.course_id,
+                )
+                explanation = rem.explanation
+                exercise_item = rem.exercise
             content = RemediationContent(
                 diagnostic=cut(rem.diagnostic, 1000) if rem.diagnostic else None,
-                explanation=cut(rem.explanation, 4000),
-                exercise=QuizContent(title=title, items=[to_quiz_item(rem.exercise, "r1")]),
+                explanation=cut(explanation, 4000),
+                exercise=QuizContent(title=title, items=[to_quiz_item(exercise_item, "r1")]),
             )
-            pages = sorted(set(rem.exercise.source_pages))
+            pages = sorted(set(exercise_item.source_pages))
         elif task is GenerationTask.REPORT_SUMMARY:
             content, prompt_version = summarize_report(
                 tutor.llm, request.report_aggregates or [], request.report_period or ""

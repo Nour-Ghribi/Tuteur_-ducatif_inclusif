@@ -9,6 +9,7 @@ import time
 import uuid
 from typing import Any
 
+from .adaptive import AdaptiveRemediationAdapter
 from .assets import Asset
 from .auth import Principal
 from .config import Settings, get_settings
@@ -17,6 +18,7 @@ from .graph import GraphDependencies, build_tutor_graph, ui_planner
 from .history import Attempt, InMemoryStudentHistory, StudentHistoryStore
 from .integrations import AdapterSet, build_adapters
 from .integrations.contracts import OutcomeReport
+from .persistence import SQLiteIssuedActivityStore, SQLiteStudentHistory
 from .routing import IntentRouter
 from .schemas.common import Workflow
 from .schemas.requests import (
@@ -46,12 +48,31 @@ class TutorService:
         self._settings = settings
         self._adapters = adapters
         self._telemetry = telemetry
-        self._store = store or InMemoryIssuedActivityStore(ttl_s=settings.issued_item_ttl_s)
-        self._history = history or InMemoryStudentHistory()
+        self._store = store or (
+            SQLiteIssuedActivityStore(settings.application_db_path, settings.issued_item_ttl_s)
+            if settings.persistence_enabled
+            else InMemoryIssuedActivityStore(ttl_s=settings.issued_item_ttl_s)
+        )
+        self._history = history or (
+            SQLiteStudentHistory(settings.application_db_path)
+            if settings.persistence_enabled
+            else InMemoryStudentHistory()
+        )
+        self._adaptive = (
+            AdaptiveRemediationAdapter(
+                settings.adaptive_db_path, settings.adaptive_policy_checkpoint
+            )
+            if settings.adaptive_enabled
+            else None
+        )
         router = IntentRouter(adapters.intent_classifier, settings.intent_classifier_min_confidence)
         self._graph = build_tutor_graph(
             GraphDependencies(
-                adapters=adapters, intent_router=router, settings=settings, telemetry=telemetry
+                adapters=adapters,
+                intent_router=router,
+                settings=settings,
+                telemetry=telemetry,
+                adaptive=self._adaptive,
             )
         )
 
@@ -190,6 +211,7 @@ class TutorService:
             "environment": self._settings.environment,
             "adapters": modes,
             "using_mocks": any(m == "mock" for m in modes.values()),
+            "adaptive": self._adaptive.readiness if self._adaptive else {"mode": "disabled"},
         }
 
     async def aclose(self) -> None:

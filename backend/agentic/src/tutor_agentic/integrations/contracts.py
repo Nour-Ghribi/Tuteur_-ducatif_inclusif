@@ -82,10 +82,13 @@ class RemediationInput(StrictModel):
     student_answer: bounded(2000)
     correct_answer: bounded(1000)
     history: list[bounded(300)] = Field(default_factory=list, max_length=10)
+    competence: bounded(100) | None = None
 
 
 class GenerationRequest(StrictModel):
     task: GenerationTask
+    course_id: Identifier | None = None
+    remediation_strategy_id: bounded(64) | None = None
     topic: bounded(200)
     learner_request: bounded(2000) | None = None  # untrusted learner text
     context: list[ContextPassage] = Field(default_factory=list, max_length=20)

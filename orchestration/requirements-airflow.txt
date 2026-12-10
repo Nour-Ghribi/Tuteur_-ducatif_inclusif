@@ -1,0 +1,8 @@
+datadog==0.55.0
+mlflow-skinny==3.17.1
+chromadb>=0.5
+pymupdf>=1.24
+sentence-transformers>=3.0
+openai>=1.40
+pydantic-settings>=2.3
+pyyaml>=6

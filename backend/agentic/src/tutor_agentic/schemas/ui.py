@@ -279,6 +279,9 @@ class UIMeta(StrictModel):
     warnings: list[Identifier] = Field(default_factory=list, max_length=20)
     prompt_version: bounded(100) | None = None
     model_id: bounded(100) | None = None
+    remediation_strategy: bounded(64) | None = None
+    policy_version: bounded(100) | None = None
+    policy_provenance: Literal["simulation_trained", "rule_based_fallback"] | None = None
 
 
 class UISpec(StrictModel):

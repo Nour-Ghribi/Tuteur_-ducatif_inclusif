@@ -6,6 +6,7 @@ service calls wrapped with typed error handling.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from typing import Any
 
@@ -73,6 +74,7 @@ class GraphDependencies:
     intent_router: IntentRouter
     settings: Settings
     telemetry: Telemetry
+    adaptive: Any | None = None
 
 
 def _language(state: TutorState) -> str | None:
@@ -202,6 +204,7 @@ class TutorNodes:
         period = state.get("report_request")
         request = GenerationRequest(
             task=plan.task,
+            course_id=_course_id(state),
             topic=plan.topic,
             learner_request=experience.message if experience else None,
             context=[
@@ -220,6 +223,11 @@ class TutorNodes:
             remediation=state.get("remediation_input")
             if plan.task is GenerationTask.REMEDIATION
             else None,
+            remediation_strategy_id=(
+                state["remediation_decision"].strategy_id
+                if state.get("remediation_decision") is not None
+                else None
+            ),
             critic_feedback=previous.issues if previous and not previous.passed else [],
         )
         try:
@@ -350,6 +358,25 @@ class TutorNodes:
             student_text, correct_text = answer.text, item.reference_answer or ""
 
         wrong = not evaluation.is_correct
+        adaptive_decision = None
+        if self._deps.adaptive is not None and state.get("student_ref"):
+            adaptive_started = time.perf_counter()
+            adaptive_decision = await self._deps.adaptive.observe(
+                student_ref=state["student_ref"],
+                course_id=issued.course_id,
+                competence=item.skill or issued.topic,
+                score=evaluation.score,
+                correct=evaluation.is_correct,
+                response_time_s=submission.time_spent_s,
+            )
+            if adaptive_decision is not None:
+                self._deps.telemetry.emit(
+                    "tutor.adaptive.decision",
+                    latency_ms=round((time.perf_counter() - adaptive_started) * 1000, 2),
+                    strategy=adaptive_decision.strategy_id,
+                    provenance=adaptive_decision.provenance,
+                    policy_version=adaptive_decision.policy_version,
+                )
         update: Update = {
             "evaluation": evaluation,
             "plan": WorkflowPlan(
@@ -363,6 +390,7 @@ class TutorNodes:
             ),
             "generation_attempts": 0,
             "simulated_services": simulated,
+            "remediation_decision": adaptive_decision,
         }
         if wrong:
             history = state.get("history") or HistorySnapshot()
@@ -371,6 +399,7 @@ class TutorNodes:
                 student_answer=student_text or "(aucune réponse)",
                 correct_answer=correct_text or item.prompt,
                 history=history.error_labels[:5],
+                competence=item.skill or issued.topic,
             )
         return update
 
@@ -620,6 +649,21 @@ class TutorNodes:
             "warnings": warnings,
             "prompt_version": generation.prompt_version if generation else None,
             "model_id": generation.model_id if generation else None,
+            "remediation_strategy": (
+                state["remediation_decision"].strategy_id
+                if state.get("remediation_decision") is not None
+                else None
+            ),
+            "policy_version": (
+                state["remediation_decision"].policy_version
+                if state.get("remediation_decision") is not None
+                else None
+            ),
+            "policy_provenance": (
+                state["remediation_decision"].provenance
+                if state.get("remediation_decision") is not None
+                else None
+            ),
         }
         blocks = state.get("ui_blocks") or [ui.FallbackBlock(reason_code="internal_error")]
         try:

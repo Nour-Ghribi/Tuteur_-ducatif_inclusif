@@ -5,4 +5,14 @@ __pycache__/
 data/chroma/
 data/images/
 .pytest_cache/
+*.sqlite3
+.env
+data/chroma/
+data/images/
+data/images_adapted/
+data/model-cache/
+orchestration/shared/registry/
+orchestration/shared/outputs/
+.dvc-storage/
+data/raw/course_catalog.csv
 data/images_adapted/

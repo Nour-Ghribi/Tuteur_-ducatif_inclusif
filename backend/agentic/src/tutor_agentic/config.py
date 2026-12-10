@@ -58,6 +58,11 @@ class Settings(BaseSettings):
 
     issued_item_ttl_s: int = Field(3600, ge=60, le=86_400)
     dev_auth_tokens: dict[str, DevIdentity] = Field(default_factory=dict)
+    adaptive_enabled: bool = False
+    adaptive_db_path: Path = Path("data/adaptive_tutor.sqlite3")
+    adaptive_policy_checkpoint: Path = Path("models/linucb_demo_v1.json")
+    persistence_enabled: bool = False
+    application_db_path: Path = Path("data/tutor.sqlite3")
 
     @property
     def is_development(self) -> bool:

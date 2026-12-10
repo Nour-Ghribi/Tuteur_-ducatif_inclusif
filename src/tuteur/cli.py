@@ -1,7 +1,6 @@
 """Ligne de commande : tuteur ingest | docs | search | ask | quiz | remediate"""
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
