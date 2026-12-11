@@ -109,7 +109,6 @@ Infrastructure: MLflow · Airflow · Prometheus · Grafana · Docker Compose
 ```bash
 git clone https://github.com/Nour-Ghribi/Tuteur_-ducatif_inclusif.git
 cd Tuteur_-ducatif_inclusif
-git checkout integration/main
 cp .env.example .env
 # Edit .env — set your LLM provider (Ollama, Groq, Gemini, OpenAI...)
 ```
@@ -140,11 +139,22 @@ tuteur ingest data/raw/photosynthese.md
 tuteur ingest data/raw/photosynthese.md
 ```
 
-### 5. Start the full stack
+### 5. Start locally
 
 ```bash
-docker compose up
+# Fast deterministic demo: real LinUCB service, mock RAG/GenAI
+docker compose --profile demo up --build
+
+# Local Ollama plus the full application
+docker compose --profile local-ai up --build
+
+# Application, local AI, observability and Airflow
+docker compose --profile full up --build
 ```
+
+See [`README_LOCAL.md`](README_LOCAL.md) for model bootstrap, profiles, persistence, health checks,
+and PowerShell commands. Compose has no default services intentionally: choosing a profile makes
+required versus optional infrastructure explicit.
 
 | Service | URL |
 |---|---|
@@ -156,7 +166,7 @@ docker compose up
 | Grafana | http://localhost:3000 |
 | Prometheus | http://localhost:9090 |
 
-### 6. Start the frontend
+### 6. Frontend development server (optional)
 
 ```bash
 cd frontend
@@ -260,8 +270,10 @@ The workflow at `.github/workflows/ci.yml` runs on every PR to `main`:
 3. **Docker build** — builds and smoke-tests the API image
 4. **Frontend build** — `npm ci && npm test && npm run build`
 
-Add a `deploy` job to push to your cloud provider after CI passes
-(see the `Cloud deployment` section in `docs/DEPLOYMENT.md`).
+The separate `.github/workflows/deploy.yml` workflow builds and publishes images, but remote
+deployment is skipped by default. Set the repository variable `ENABLE_STAGING` or
+`ENABLE_PRODUCTION` to the exact value `true` only after the corresponding server secrets exist.
+No cloud server is required for a green pipeline. See `docs/DEPLOYMENT.md` for the opt-in contract.
 
 ### Railway / Render (one-click PaaS)
 

@@ -35,7 +35,7 @@ def test_strip_invalid_keeps_valid_pages_and_clean_punctuation():
 def test_prompt_versions_resolve_to_latest_at_or_below():
     assert load_prompt("answer", 3).tag == "answer@v3"
     assert load_prompt("answer", 2).tag == "answer@v2"
-    assert load_prompt("quiz", 3).tag == "quiz@v2"  # pas de quiz v3 : on garde la v2
+    assert load_prompt("quiz", 3).tag == "quiz@v3"
 
 
 def test_v3_context_format_labels_pages():

@@ -11,8 +11,6 @@ def _client() -> TestClient:
         environment="test",
         allow_mocks=True,
         genai_backend="mock",
-        adaptive_enabled=False,
-        persistence_enabled=False,
         dev_auth_tokens={
             TOKEN: DevIdentity(subject_ref="student-test", role="student")
         },
@@ -29,7 +27,9 @@ def test_health_readiness_and_metrics_contracts():
         readiness = client.get("/ready")
         assert readiness.status_code == 200
         assert readiness.json()["using_mocks"] is True
-        assert readiness.json()["dependencies"]["adaptive"]["mode"] == "disabled"
+        adaptive = readiness.json()["dependencies"]["adaptive"]
+        assert adaptive["mode"] == "mock"
+        assert adaptive["learning_records"] == "mock"
 
         metrics = client.get("/metrics")
         assert metrics.status_code == 200

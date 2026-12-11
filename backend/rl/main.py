@@ -25,10 +25,12 @@ import secrets
 import threading
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
 import numpy as np
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
+
+from tuteur.adaptive.models import stable_skill_id
 
 from .policy_bridge import build_student_state, recommend
 from .schemas import (
@@ -38,7 +40,6 @@ from .schemas import (
     RecommendationResponse,
 )
 from .store import DecisionStore, StoredDecision
-from tuteur.adaptive.models import stable_skill_id
 
 # ---------------------------------------------------------------------------
 # Policy loading (optional — falls back to rule-based if not configured)

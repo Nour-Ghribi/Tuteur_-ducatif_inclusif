@@ -7,13 +7,10 @@ x-api: &api
     TUTOR_ENVIRONMENT: development
     TUTOR_DEV_AUTH_TOKENS: '{"student-local-development-token":{"subject_ref":"student-demo","role":"student"},"teacher-local-development-token":{"subject_ref":"teacher-demo","role":"teacher","class_ids":["class-demo-a"]}}'
     CHROMA_DIR: /app/data/chroma
-    ADAPTIVE_DB_PATH: /app/data/app/adaptive_tutor.sqlite3
-    TUTOR_ADAPTIVE_DB_PATH: /app/data/app/adaptive_tutor.sqlite3
-    TUTOR_ADAPTIVE_POLICY_CHECKPOINT: /app/models/linucb_demo_v1.json
-    TUTOR_APPLICATION_DB_PATH: /app/data/app/tutor.sqlite3
-    TUTOR_PERSISTENCE_ENABLED: "true"
-    ADAPTIVE_POLICY_CHECKPOINT: /app/models/linucb_demo_v1.json
-    TUTOR_ADAPTIVE_ENABLED: "true"
+    TUTOR_DATABASE_URL: sqlite:////app/data/app/tutor.sqlite3
+    TUTOR_LEDGER_DB_PATH: /app/data/app/adaptive_tutor.sqlite3
+    TUTOR_RL_SERVICE_URL: http://rl:8001
+    TUTOR_LEARNING_RECORDS_SERVICE_URL: http://rl:8001
     VALIDATION_MANIFEST_PATH: /app/shared/registry/validation/latest.json
     HF_HOME: /app/data/model-cache
     IMAGES_DIR: /app/data/images
@@ -99,6 +96,9 @@ services:
       default:
         aliases: [backend]
     ports: ["${API_PORT:-8000}:8000"]
+    depends_on:
+      rl:
+        condition: service_healthy
 
   frontend-demo:
     <<: *frontend
@@ -110,6 +110,12 @@ services:
 
   api-local-ai:
     <<: *api
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        INSTALL_LOCAL_MODELS: "true"
+    image: tuteur-inclusif-api-local-models:local
     profiles: ["local-ai", "full"]
     environment:
       <<: *api-env
@@ -127,6 +133,31 @@ services:
     depends_on:
       ollama:
         condition: service_healthy
+      rl:
+        condition: service_healthy
+
+  rl:
+    build:
+      context: .
+      dockerfile: backend/rl/Dockerfile
+    image: tuteur-inclusif-rl:local
+    profiles: ["demo", "local-ai", "full"]
+    environment:
+      RL_POLICY_CHECKPOINT: /app/models/linucb_demo_v1.json
+      RL_LEARNING_MODE: ${RL_LEARNING_MODE:-frozen_inference}
+      RL_ALLOW_RULE_FALLBACK: "false"
+      RL_STATE_DB_PATH: /app/data/rl/decisions.sqlite3
+      RL_ONLINE_CHECKPOINT_PATH: /app/data/rl/linucb_online.json
+    volumes:
+      - rl_state:/app/data/rl
+    ports: ["${RL_PORT:-8001}:8001"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
 
   frontend-local-ai:
     <<: *frontend
@@ -285,6 +316,7 @@ volumes:
   images_data:
   adapted_images_data:
   rl_checkpoints:
+  rl_state:
   pipeline_artifacts:
   ollama_data:
   mlflow_data:

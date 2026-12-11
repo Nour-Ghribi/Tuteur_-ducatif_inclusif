@@ -7,7 +7,6 @@ from fastapi.testclient import TestClient
 
 from tuteur.adaptive.policy import LinUCBPolicy
 
-
 ROOT = Path(__file__).resolve().parents[3]
 
 

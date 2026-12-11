@@ -28,4 +28,10 @@ def test_chunk_ids_are_stable_and_carry_page():
     doc = Document("abc", "cours.pdf", [Page(1, "Texte page un."), Page(2, "Texte page deux.")])
     chunks = chunk_document(doc, size=100, overlap=0)
     assert [c.id for c in chunks] == ["abc-p1-c0", "abc-p2-c0"]
-    assert chunks[1].metadata == {"doc_id": "abc", "source": "cours.pdf", "page": 2, "has_images": False}
+    assert chunks[1].metadata == {
+        "doc_id": "abc",
+        "source": "cours.pdf",
+        "page": 2,
+        "has_images": False,
+        "type": "text",
+    }

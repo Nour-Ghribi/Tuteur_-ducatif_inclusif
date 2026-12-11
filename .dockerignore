@@ -12,5 +12,4 @@ htmlcov
 !.env.example
 tests
 *.log
-README.md
 

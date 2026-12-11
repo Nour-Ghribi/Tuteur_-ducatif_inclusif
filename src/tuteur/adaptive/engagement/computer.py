@@ -161,8 +161,6 @@ class EngagementComputer:
             retry_ratio = 0.5  # no failures → neutral
         else:
             retried = 0
-            skill_first_seen: dict[str, str] = {}  # skill_id -> submitted_at of first incorrect
-            attempt_times = {a["id"]: a["submitted_at"] for a in attempts}
             for a in incorrect:
                 skill = a["skill_id"]
                 t = a["submitted_at"]

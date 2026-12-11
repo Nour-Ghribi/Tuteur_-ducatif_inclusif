@@ -12,13 +12,13 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
+from tuteur.adaptive.models import ACTION_IDS, StudentState, stable_skill_id
+
 from .schemas import (
     ActivityOption,
     LearnerFeatures,
     RecommendationResponse,
 )
-
-from tuteur.adaptive.models import ACTION_IDS, StudentState, stable_skill_id
 
 # Map agentic difficulty strings to tuteur difficulty floats
 _DIFF_VALUE: dict[str, float] = {"easy": 0.0, "medium": 0.5, "hard": 1.0}

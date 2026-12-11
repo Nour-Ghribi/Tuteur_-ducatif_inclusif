@@ -35,7 +35,9 @@ class VectorStore:
 
     @cached_property
     def _reranker(self):
-        from sentence_transformers import CrossEncoder  # chargé seulement si RERANK_MODEL est défini
+        from sentence_transformers import (
+            CrossEncoder,  # chargé seulement si RERANK_MODEL est défini
+        )
 
         return CrossEncoder(self.settings.rerank_model)
 

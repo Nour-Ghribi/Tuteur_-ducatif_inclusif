@@ -35,12 +35,13 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev,mlops]" -e ./backend/agentic
       - name: Ruff
-        run: python -m ruff check app src backend/agentic/src tests orchestration
+        run: python -m ruff check app src backend/agentic/src backend/rl tests orchestration
       - name: Pytest (no model download or cloud service)
-        env:
-          TUTOR_ADAPTIVE_ENABLED: "false"
-          TUTOR_PERSISTENCE_ENABLED: "false"
-        run: python -m pytest -q -m "not real_models"
+        run: |
+          python -m pytest -q tests --ignore=tests/tuteur -m "not real_models"
+          python -m pytest -q tests/tuteur -m "not real_models"
+          python -m pytest -q backend/agentic/tests
+          python -m pytest -q backend/rl/tests
       - name: Dependency consistency
         run: python -m pip check
 
@@ -79,7 +80,7 @@ jobs:
           docker compose --profile local-ai config --quiet
           docker compose --profile full config --quiet
       - name: Build backend and frontend
-        run: docker compose --profile demo build api-demo frontend-demo
+        run: docker compose --profile demo build api-demo frontend-demo rl
       - name: Start deterministic demo
         run: docker compose --profile demo up -d --no-build
       - name: API and frontend smoke checks
@@ -104,5 +105,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: python -m pip install -e ".[dev]" -e ./backend/agentic
-      - run: python -m pytest -q -m real_models
+      - run: python -m pip install -e ".[dev,local-models]" -e ./backend/agentic
+      - run: |
+          python -m pytest -q tests --ignore=tests/tuteur -m real_models
+          python -m pytest -q tests/tuteur -m real_models

@@ -27,7 +27,8 @@ docker compose --profile demo up --build
 ```
 
 Open http://localhost:5173 and enter `student-local-development-token`. The demo uses deterministic
-mock adapters and requires no model, cloud account, or secret.
+mock RAG/GenAI adapters and the real local LinUCB service in frozen-inference mode. It requires no
+model download, cloud account, or secret; simulated content remains labelled as simulated.
 
 Stop it safely with:
 
@@ -88,6 +89,7 @@ Service URLs:
 | --- | --- | --- |
 | Student UI | http://localhost:5173 | student token above |
 | FastAPI/OpenAPI | http://localhost:8000/docs | bearer token for `/api/v1` |
+| LinUCB RL service | http://localhost:8001/ready | none; localhost only |
 | Health / readiness | http://localhost:8000/health / http://localhost:8000/ready | none |
 | MLflow | http://localhost:5000 | none |
 | Airflow | http://localhost:8080 | airflow / airflow |
@@ -111,6 +113,21 @@ docker compose --profile demo config --quiet
 ```
 
 The real LLM test is opt-in because it downloads models and is not suitable for ordinary CI.
+
+## GitHub Actions deployment policy
+
+CI, tests, Docker builds, and GHCR publishing remain automated. Remote deployment is disabled by
+default because this project does not currently require a staging or production server:
+
+- `ENABLE_STAGING=true` enables the staging job and requires the `STAGING_HOST`, `STAGING_USER`,
+  and `STAGING_SSH_KEY` repository secrets.
+- `ENABLE_PRODUCTION=true` enables the production job for a manual production dispatch and
+  requires `PROD_HOST`, `PROD_USER`, `PROD_SSH_KEY`, and `PROD_DOMAIN`. The existing staging-first
+  dependency is preserved, so production promotion also requires staging to be enabled and pass.
+
+Unset variables (or values other than the exact lowercase string `true`) leave the jobs visibly
+skipped. If deployment is enabled without its required configuration, the job fails immediately
+with the names of the missing secrets; it never reports a dummy deployment success.
 
 ## DVC bootstrap
 

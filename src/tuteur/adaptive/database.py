@@ -7,9 +7,13 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from tuteur.adaptive.models import RemediationDecision, StudentState, stable_skill_id
 from tuteur.schemas import QuizItem
+
+if TYPE_CHECKING:
+    from tuteur.adaptive.engagement.models import EngagementSnapshot
 
 
 def utc_now() -> datetime:
@@ -321,7 +325,7 @@ class SQLiteRepository:
     # Engagement snapshot persistence
     # ------------------------------------------------------------------
 
-    def save_engagement_snapshot(self, snapshot: "EngagementSnapshot") -> None:  # type: ignore[name-defined]
+    def save_engagement_snapshot(self, snapshot: EngagementSnapshot) -> None:  # type: ignore[name-defined]
         """Append a new engagement snapshot row (history is kept for trend charts)."""
         with self.connect() as db:
             db.execute(
@@ -351,8 +355,9 @@ class SQLiteRepository:
         )
         if row is None:
             return None
-        from tuteur.adaptive.engagement.models import EngagementSnapshot
         from datetime import datetime
+
+        from tuteur.adaptive.engagement.models import EngagementSnapshot
         return EngagementSnapshot(
             student_id=row["student_id"],
             computed_at=datetime.fromisoformat(row["computed_at"]),
@@ -372,8 +377,9 @@ class SQLiteRepository:
                LIMIT ?""",
             (student_id, limit),
         )
-        from tuteur.adaptive.engagement.models import EngagementSnapshot
         from datetime import datetime
+
+        from tuteur.adaptive.engagement.models import EngagementSnapshot
         return [
             EngagementSnapshot(
                 student_id=r["student_id"],
@@ -387,7 +393,7 @@ class SQLiteRepository:
             for r in rows
         ]
 
-    def close_session(self, session_id: str, at: "datetime | None" = None) -> None:
+    def close_session(self, session_id: str, at: datetime | None = None) -> None:
         """Mark a session as ended. Called by the service after the last activity."""
         at = at or utc_now()
         with self.connect() as db:

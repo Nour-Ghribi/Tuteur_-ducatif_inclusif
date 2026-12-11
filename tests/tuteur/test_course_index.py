@@ -11,6 +11,8 @@ from tuteur.generation import Tutor
 from tuteur.llm import LLM
 from tuteur.vectorstore import VectorStore
 
+pytestmark = pytest.mark.real_models
+
 BIOLOGIE = [
     (1, "La photosynthèse permet aux plantes de fabriquer leur matière organique."),
     (2, "La chlorophylle capte la lumière du soleil dans les chloroplastes des feuilles."),

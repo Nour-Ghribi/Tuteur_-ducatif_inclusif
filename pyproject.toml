@@ -10,7 +10,6 @@ requires-python = ">=3.11"
 dependencies = [
     "pymupdf>=1.24",
     "chromadb>=0.5",
-    "sentence-transformers>=3.0",
     "openai>=1.40",
     "pydantic>=2.6",
     "pydantic-settings>=2.2",
@@ -33,6 +32,7 @@ mlops = [
     "opentelemetry-instrumentation-fastapi>=0.50b0,<1",
     "opentelemetry-sdk>=1.30,<2",
 ]
+local-models = ["sentence-transformers>=3.0"]
 # ragas 0.4.3 importe des modules retirés de langchain-community 0.4 → on reste en LangChain 0.3.
 # Python 3.14 : `scikit-network` n'a pas de wheel → `pip install --no-deps ragas==0.4.3` puis le reste.
 eval = [
@@ -55,6 +55,7 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests", "backend/agentic/tests"]
 pythonpath = ["src", "backend/agentic/src", "."]
+addopts = ["--import-mode=importlib"]
 markers = ["real_models: downloads/uses local embedding or LLM models; opt-in"]
 
 [tool.ruff]

@@ -105,7 +105,11 @@ def cmd_eval(args):
         print(compare(*args.compare))
         return
     if args.reranker:
-        from tuteur.evaluation import EVAL_DIR, format_variants_experiment, search_variants_experiment
+        from tuteur.evaluation import (
+            EVAL_DIR,
+            format_variants_experiment,
+            search_variants_experiment,
+        )
 
         report = search_variants_experiment(args.reranker)
         out = EVAL_DIR / "results" / "rerank.json"

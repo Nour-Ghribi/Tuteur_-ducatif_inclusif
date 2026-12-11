@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from tuteur.evaluation import light_judge, readability
 from tuteur.llm import LLM
 
@@ -55,6 +57,7 @@ def test_empty_text():
     assert readability("")["words"] == 0
 
 
+@pytest.mark.real_models
 def test_chunk_size_experiment_compares_sizes():
     from tuteur.evaluation import chunk_size_experiment, format_chunk_experiment
 

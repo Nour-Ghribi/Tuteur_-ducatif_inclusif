@@ -39,7 +39,8 @@ def test_validated_artifacts_is_non_blocking_without_batch_run(monkeypatch, tmp_
 
     assert response.status_code == 200
     assert response.json()["status"] == "unavailable"
-    assert response.json()["is_simulated"] is True
+    # No batch run means provenance is unknown, not falsely labelled as a simulation.
+    assert response.json()["is_simulated"] is None
 
 
 # The simulated endpoints (/generate-quiz, /student-answer, /next-activity) were replaced on

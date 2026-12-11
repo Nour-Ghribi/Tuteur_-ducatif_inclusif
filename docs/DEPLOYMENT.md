@@ -110,7 +110,21 @@ server {
 | Workflow | Trigger | Jobs |
 |---|---|---|
 | `ci.yml` | PR + push to `integration/main` | Ruff, Pytest (3 suites), Frontend build, Docker smoke test |
-| `deploy.yml` | Push to `main` or manual | Build+push images to ghcr.io → deploy staging → (manual) production |
+| `deploy.yml` | Push to `main` or manual | Build+push images to ghcr.io; remote jobs are opt-in and skipped by default |
+
+### Opt-in deployment variables
+
+Remote infrastructure is not required. In **Settings → Secrets and variables → Actions →
+Variables**, set an exact lowercase value only when the target exists:
+
+| Repository variable | Effect |
+|---|---|
+| `ENABLE_STAGING=true` | Run staging after image publication; otherwise the job is skipped |
+| `ENABLE_PRODUCTION=true` | Permit a manual production dispatch after staging; otherwise skipped |
+
+Enabling a target activates strict configuration validation. Missing host, user, key, or production
+domain secrets fail the job with a diagnostic. The workflow does not fabricate credentials, hide
+errors with `continue-on-error`, or claim that an absent server was deployed.
 
 ### Required secrets
 
@@ -138,8 +152,8 @@ developer pushes to integration/main
   → PR merged to main
   → deploy.yml triggers automatically
   → images pushed to ghcr.io
-  → staging deployed and health-checked
-  → (manual) production deployment via workflow_dispatch
+  → staging skipped unless ENABLE_STAGING=true
+  → production skipped unless ENABLE_PRODUCTION=true and manually dispatched
 ```
 
 ---

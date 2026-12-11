@@ -12,7 +12,6 @@ from backend.rl.store import DecisionStore, StoredDecision
 from tuteur.adaptive.models import ACTION_IDS, StudentState
 from tuteur.adaptive.policy import LinUCBPolicy
 
-
 ROOT = Path(__file__).resolve().parents[3]
 
 

@@ -12,6 +12,8 @@ import pytest
 from tuteur import pipeline
 from tuteur.llm import LLM
 
+pytestmark = pytest.mark.real_models
+
 ROOT = Path(__file__).parents[2]
 
 

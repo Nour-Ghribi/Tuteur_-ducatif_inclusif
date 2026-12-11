@@ -10,8 +10,7 @@ from typing import Any
 import httpx
 from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
-from tutor_agentic.api import create_tutor_router, install_error_handlers
-from tutor_agentic.auth import build_authenticator
+from tutor_agentic.api import mount_tutor_api
 from tutor_agentic.config import Settings, get_settings
 from tutor_agentic.service import TutorService
 from tutor_agentic.telemetry import Telemetry
@@ -41,7 +40,19 @@ def _dependency_report(settings: Settings, service: TutorService) -> dict[str, A
             "available": chroma_path.exists() if settings.genai_backend == "tuteur" else None,
         },
         "sqlite": {"path": str(sqlite_path), "persistent": True},
-        "adaptive": service_status["adaptive"],
+        "adaptive": {
+            "mode": modes.get("recommendation", "disabled"),
+            "learning_records": modes.get("learning_records", "disabled"),
+            "ledger_path": str(settings.ledger_db_path) if settings.ledger_db_path else None,
+        },
+        "database": {
+            "configured": bool(settings.effective_database_url),
+            "url_scheme": (
+                settings.effective_database_url.split(":", 1)[0]
+                if settings.effective_database_url
+                else None
+            ),
+        },
         "llm": {
             "mode": "local-or-explicit-external" if settings.genai_backend == "tuteur" else "mock",
             "base_url": os.getenv("LLM_BASE_URL", "") if settings.genai_backend == "tuteur" else None,
@@ -75,10 +86,7 @@ def create_app(settings: Settings | None = None, tutor: Any = None) -> FastAPI:
         allow_methods=["GET", "POST"],
         allow_headers=["*"],
     )
-    app.include_router(
-        create_tutor_router(service, build_authenticator(settings)), prefix="/api/v1"
-    )
-    install_error_handlers(app)
+    mount_tutor_api(app, service, settings, prefix="/api/v1")
 
     @app.get("/health", tags=["system"])
     async def health() -> dict[str, Any]:
